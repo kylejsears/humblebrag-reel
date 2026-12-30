@@ -8,98 +8,141 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a1218'/%3E%3Cpath d='M3 25 12 9l5 8 3-4 9 12z' fill='%23ffd84d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<header>
-  <h1>Humblebrag</h1>
-  <p class="lead">Feed it your Strava or Apple Health export. Get a 30-second highlight reel your group chat didn't ask for.</p>
-</header>
+<body data-view="landing">
+<div class="app">
 
-<main>
-<section id="step1">
-  <h2>Add your activity data</h2>
-  <label id="drop" for="zip">
-    <strong>Drop your Strava or Apple Health export here</strong>
-    <span>or click to choose the .zip file</span>
-    <input id="zip" type="file" accept=".zip,application/zip">
-  </label>
-  <p class="row">
-    <button type="button" class="quiet" id="pickFolder">It's a folder, not a zip</button>
-    <button type="button" class="quiet" id="sample">Try it with a made-up athlete</button>
-  </p>
-  <input id="folder" type="file" webkitdirectory hidden>
-  <p class="note">Your file is read on this device and never uploaded. From Apple Health, only workouts are used. To draw the mountains, the page downloads public elevation maps for the places you were active.</p>
-  <details>
-    <summary>How do I get my export from Strava?</summary>
-    <ol>
-      <li>On a computer or in your phone's browser (not the Strava app), sign in at <a href="https://www.strava.com/account" target="_blank" rel="noopener">strava.com/account</a>.</li>
-      <li>Find "Download or Delete Your Account" and choose <b>Get Started</b>. You are not deleting anything.</li>
-      <li>Choose <b>Request download</b> (the download step, not the delete step).</li>
-      <li>Wait for the email from Strava. It can take a few hours.</li>
-      <li>Download the file from the email, then drop it in the box above.</li>
-    </ol>
-  </details>
-  <details>
-    <summary>How do I get my export from Apple Health?</summary>
-    <ol>
-      <li>On your iPhone, open the <b>Health</b> app and tap your picture or initials at the top.</li>
-      <li>Scroll to the bottom and tap <b>Export All Health Data</b>. It can take several minutes.</li>
-      <li>Send the file to your computer with AirDrop, or save it to Files.</li>
-      <li>Drop it in the box above.</li>
-    </ol>
-    <p class="note">This works best with an Apple Watch. Some brands, Garmin among them, send workouts to Apple Health without the map, and then there is no route to draw.</p>
-  </details>
-</section>
-
-<section id="step2" hidden>
-  <h2>Check the details</h2>
-  <p id="summary"></p>
-  <form id="form">
-    <div class="grid">
-      <label>Name on the film <input id="name" maxlength="28" autocomplete="off"></label>
-      <label>Year <select id="year"></select></label>
-      <label>Distances in <select id="units"><option value="mi">miles and feet</option><option value="km">kilometres and metres</option></select></label>
-      <label>Colours <select id="theme"></select></label>
+<section class="stage" aria-label="Film">
+  <div class="frame">
+    <canvas id="film" width="1080" height="1920" role="img" aria-label="Film preview"></canvas>
+    <button type="button" id="playSample" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>Play the sample film</button>
+    <div id="status" role="status" hidden><p id="statusText"></p><progress id="bar" max="1" value="0" aria-label="Progress"></progress></div>
+  </div>
+  <div class="transport">
+    <button type="button" class="icon" id="play" aria-label="Play" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4.5v15l12-7.5z"/><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+    <div class="ridge" id="ridge">
+      <svg viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40V37H300V40Z"/></svg>
+      <svg class="done" viewBox="0 0 300 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40V37H300V40Z"/></svg>
+      <span class="head" aria-hidden="true"></span>
+      <input id="scrub" type="range" min="0" max="30" step="0.01" value="0" aria-label="Position in the film" disabled>
     </div>
-
-    <fieldset>
-      <legend>Races to feature (up to 6)</legend>
-      <p class="note">Times come from your export. Type over them with your official time, and add a placing if you have one.</p>
-      <div id="races"></div>
-      <label class="add">Add another activity <select id="addRace"></select></label>
-    </fieldset>
-
-    <label>What's next? One race per line, month first
-      <textarea id="next" rows="5" placeholder="Apr  City Marathon&#10;Sep  Mountain Ultra"></textarea>
-    </label>
-
-    <label class="check"><input type="checkbox" id="privacy" checked> <span><b>Hide where I live.</b> Leaves a blank circle around places you often start or finish, and trims the ends off every route except featured races.</span></label>
-    <button class="main" id="make">Make my film</button>
-  </form>
-</section>
-
-<section id="step3" hidden>
-  <h2>Your film</h2>
-  <div class="player">
-    <canvas id="film" width="1080" height="1920" aria-label="Film preview"></canvas>
-    <div class="side">
-      <p class="row"><button type="button" class="quiet" id="play">Pause</button><input id="scrub" type="range" min="0" max="30" step="0.01" value="0" aria-label="Position in the film"></p>
-      <button type="button" class="main" id="save">Save video</button>
-      <button type="button" class="quiet" id="cancel" hidden>Cancel</button>
-      <a id="download" class="main" hidden>Download again</a>
-      <p id="saveNote" class="note">Saves a 1080 × 1920 MP4 with no sound. Add music when you post it. Cuts land on the beat of any 120 BPM song.</p>
-      <p id="flat" class="note warn" hidden></p>
-    </div>
+  </div>
+  <p class="caption only-landing">Sample film. Made-up athlete, real mountains</p>
+  <div class="save not-landing">
+    <button type="button" class="main" id="save" disabled>Save video</button>
+    <button type="button" class="quiet" id="cancel" hidden>Cancel</button>
+    <p id="saveNote" class="caption">1080 × 1920 MP4, no sound</p>
+    <p id="flat" class="caption warn" hidden>Some mountain data didn't download, so part of the film is flat. Check your connection and turn off any ad blocker for this page. <button type="button" class="text" id="redraw">Try again</button></p>
   </div>
 </section>
 
-<div id="status" role="status" hidden><p id="statusText"></p><progress id="bar" max="1" value="0"></progress></div>
-<div id="error" role="alert" hidden><p id="errorText"></p><button type="button" class="quiet" id="askAi">Copy a help message for ChatGPT or Claude</button></div>
-</main>
+<main class="panel" id="panel">
+  <p class="wordmark"><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 22 11 4l6 9 3-4 11 13z"/></svg>Humblebrag</p>
+  <div id="error" role="alert" hidden><p id="errorText"></p><button type="button" class="quiet" id="askAi">Copy a help message for ChatGPT or Claude</button></div>
+
+  <div id="landing">
+    <h1>The highlight reel your group chat didn't ask for</h1>
+    <p class="lead">Feed it your Strava or Apple Health export. Get your year as a 30-second vertical video with real 3D mountains.</p>
+
+    <label id="drop" for="zip">
+      <input id="zip" type="file" accept=".zip,application/zip">
+      <span class="button">Choose your export</span>
+      <span class="hint">or drop the .zip anywhere on this page</span>
+    </label>
+    <p class="row">
+      <button type="button" class="text" id="sample">Try it with a made-up athlete</button>
+      <button type="button" class="text" id="pickFolder">It's a folder, not a zip</button>
+    </p>
+    <input id="folder" type="file" webkitdirectory hidden>
+    <p class="note">Your file is read on this device and never uploaded. From Apple Health, only workouts are used. To draw the mountains, the page downloads public elevation maps for the places you were active.</p>
+
+    <section class="howto" aria-labelledby="howtoTitle">
+      <div class="between">
+        <h2 id="howtoTitle">No export yet?</h2>
+        <div class="seg" role="radiogroup" aria-label="Where your activities are">
+          <label><input type="radio" name="source" value="strava" checked><span>Strava</span></label>
+          <label><input type="radio" name="source" value="apple"><span>Apple Health</span></label>
+        </div>
+      </div>
+      <ol id="howStrava">
+        <li>On a computer or in your phone's browser (not the Strava app), sign in at <a href="https://www.strava.com/account" target="_blank" rel="noopener">strava.com/account</a>.</li>
+        <li>Find "Download or Delete Your Account" and choose <b>Get Started</b>. You are not deleting anything.</li>
+        <li>Choose <b>Request download</b> (the download step, not the delete step).</li>
+        <li>Wait for the email from Strava. It can take a few hours.</li>
+        <li>Download the file from the email, then bring it back here.</li>
+      </ol>
+      <div id="howApple" hidden>
+        <ol>
+          <li>On your iPhone, open the <b>Health</b> app and tap your picture or initials at the top.</li>
+          <li>Scroll to the bottom and tap <b>Export All Health Data</b>. It can take several minutes.</li>
+          <li>Send the file to your computer with AirDrop, or save it to Files.</li>
+          <li>Bring it back here.</li>
+        </ol>
+        <p class="note">This works best with an Apple Watch. Some brands, Garmin among them, send workouts to Apple Health without the map, and then there is no route to draw.</p>
+      </div>
+    </section>
+  </div>
+
+  <form id="edit" hidden autocomplete="off">
+    <h1 class="sr">Edit your film</h1>
+    <div class="title" data-seek="1.2">
+      <input id="name" maxlength="28" placeholder="Your name" aria-label="Name on the film">
+      <label class="year"><span id="yearText" aria-hidden="true"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg><select id="year" aria-label="Year"></select></label>
+    </div>
+    <p id="summary" class="note"></p>
+
+    <div class="look">
+      <fieldset>
+        <legend>Colours</legend>
+        <div class="swatches" id="themes"></div>
+      </fieldset>
+      <fieldset>
+        <legend>Distances</legend>
+        <div class="seg">
+          <label><input type="radio" name="units" value="mi" checked><span>Miles</span></label>
+          <label><input type="radio" name="units" value="km"><span>Kilometres</span></label>
+        </div>
+      </fieldset>
+    </div>
+
+    <section aria-labelledby="racesTitle">
+      <div class="between"><h2 id="racesTitle">Races</h2><p id="raceCount" class="note"></p></div>
+      <p class="note" id="raceHint"></p>
+      <div id="races" class="bibs"></div>
+      <div id="suggest" class="rows"></div>
+      <label class="field"><span>Add another activity</span> <select id="addRace"></select></label>
+    </section>
+
+    <section aria-labelledby="nextTitle" data-seek="29">
+      <h2 id="nextTitle">Next year</h2>
+      <p class="note">The film ends on what's coming up. Leave it empty if you're keeping it quiet.</p>
+      <div id="next" class="rows"></div>
+    </section>
+
+    <label class="check"><input type="checkbox" id="privacy" checked> <span><b>Hide where I live</b><span class="note">Leaves a blank circle around places you often start or finish, and trims the ends off every route except featured races.</span></span></label>
+    <p><button type="button" class="text" id="restart">Use a different export</button></p>
+  </form>
+
+  <div id="saved" hidden>
+    <h1 tabindex="-1" id="savedTitle">Saved. Now act like someone asked</h1>
+    <p class="lead" id="savedText"></p>
+    <ol>
+      <li id="toPhone">Send it to your phone with AirDrop, or message it to yourself.</li>
+      <li>Post it anywhere that takes vertical video.</li>
+      <li>Add a song there. The cuts land on the beat of anything at 120 BPM.</li>
+    </ol>
+    <p class="row"><a id="download" class="main" role="button">Save another copy</a><button type="button" class="quiet" id="keepEditing">Keep editing</button></p>
+  </div>
 
 <footer>
-  <p>Free and open source. <a href="https://github.com/kylejsears/humblebrag-reel">Instructions and code</a>. Not affiliated with Strava.</p>
+  <div class="between">
+    <p class="made">Made by <a href="https://github.com/kylejsears">Kyle J Sears</a> with <a href="https://claude.com">Claude</a></p>
+    <a class="quiet repo" href="https://github.com/kylejsears/humblebrag-reel"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>View on GitHub</a>
+  </div>
+  <p>Free and open source under the <a href="https://github.com/kylejsears/humblebrag-reel/blob/main/LICENSE">MIT licence</a>. Not affiliated with Strava or Apple.</p>
   <p>Terrain from <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>, coastlines and towns from <a href="https://www.naturalearthdata.com/">Natural Earth</a>. <a href="https://github.com/kylejsears/humblebrag-reel/blob/main/CREDITS.md">Full credits</a></p>
 </footer>
+</main>
+</div>
 <script type="module" src="src/main.js"></script>
 </body>
 </html>

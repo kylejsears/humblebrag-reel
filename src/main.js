@@ -1,4 +1,5 @@
-// The web page: takes the export, asks a few questions, plays and saves the film.
+// The web page: takes the export, builds the film straight away, then lets you edit beside it.
+// body[data-view] says which panel is showing: landing, loading, edit or saved.
 import { openZip, openFileList, filesFromDrop } from './files.js';
 import { readActivities, loadTracks, prepareTracks } from './strava.js';
 import { findHealthXml, readHealth } from './apple.js';
@@ -7,10 +8,18 @@ import { saveVideo } from './export.js';
 import { sampleData } from './sample.js';
 import { THEMES } from './themes.js';
 import { FILM } from './timeline.js';
+import { drawRidge, moveRidge } from './ridge.js';
 
 const $ = id => document.getElementById(id);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const REPO = 'https://github.com/kylejsears/humblebrag-reel';
-const S = { all: [], files: null, year: 0, film: null, t: 0, playing: false, saving: null, preset: {}, lastError: '' };
+const MAX_RACES = 6, MAX_NEXT = 7;
+const S = {
+  all: [], acts: [], files: null, year: 0, apple: false, preset: {}, lastError: '',
+  on: new Set(), edits: new Map(), suggest: [], // featured race ids, the words on their bibs, and ones to offer
+  film: null, cfg: null, t: 0, playing: false, saving: null, loading: false,
+};
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, small = matchMedia('(max-width: 860px)');
 
 const MESSAGES = {
   NOT_A_ZIP: 'That file isn\'t a complete zip. Get a fresh copy from Strava\'s email or your iPhone, then drop it here without opening it.',
@@ -26,86 +35,129 @@ function fail(e) {
   $('errorText').textContent = MESSAGES[key] ?? 'Something went wrong. Reload the page and try once more. If it happens again, the button below copies a message you can paste to an AI assistant.';
   $('error').hidden = false; $('error').scrollIntoView({ block: 'nearest' });
 }
-const busy = (msg, p = 0) => { $('status').hidden = !msg; $('statusText').textContent = msg || ''; $('bar').value = p; };
 const clearError = () => { $('error').hidden = true; };
+const busy = (msg, p = 0) => { $('status').hidden = !msg; $('statusText').textContent = msg || ''; $('bar').value = p; $('film').parentNode.classList.toggle('busy', !!msg); };
+function view(name) {
+  document.body.dataset.view = name; mini(false);
+  // While loading, the panel you came from stays visible but can't be used.
+  if (name !== 'loading') for (const v of ['landing', 'edit', 'saved']) $(v).hidden = v !== name;
+  $('panel').inert = name === 'loading'; scrollTo({ top: 0 });
+}
 
-// ---- Step 1: the export ----
+// ---- Getting the export ----
 async function load(files) {
-  clearError(); busy('Opening your export…');
+  if (S.loading || S.saving) return;
+  const from = document.body.dataset.view; S.loading = true; job++; stop(); clearError(); view('loading'); $('playSample').hidden = true; busy('Opening your export');
   try {
     const src = files.length === 1 && !files[0].webkitRelativePath && !files[0].relPath ? await openZip(files[0]) : openFileList(files);
-    const health = findHealthXml(src); S.preset = {}; S.apple = !!health;
-    await ready(health ? await readHealth(src, health, p => busy('Finding your workouts. A big Health export can take a few minutes…', p)) : await readActivities(src), src);
-  } catch (e) { busy(''); fail(e); }
+    const health = findHealthXml(src);
+    const acts = health ? await readHealth(src, health, p => busy('Finding your workouts. A big Health export can take a few minutes', p)) : await readActivities(src);
+    S.apple = !!health; S.preset = {}; ready(acts, src);
+    await useYear(); view('edit'); S.loading = false; await build({ at: 0, play: !calm });
+  } catch (e) { building = false; busy(''); view(from); $('playSample').hidden = !!S.film; fail(e); } finally { S.loading = false; }
 }
-const drop = $('drop');
-$('zip').onchange = e => { if (e.target.files.length) load([...e.target.files]); e.target.value = ''; };
-$('folder').onchange = e => { if (e.target.files.length) load([...e.target.files]); e.target.value = ''; };
+for (const id of ['zip', 'folder']) $(id).onchange = e => { const f = [...e.target.files]; e.target.value = ''; if (f.length) load(f); };
 $('pickFolder').onclick = () => $('folder').click();
-for (const n of ['dragenter', 'dragover']) addEventListener(n, e => { e.preventDefault(); drop.classList.add('over'); });
-for (const n of ['dragleave', 'drop']) addEventListener(n, e => { e.preventDefault(); drop.classList.remove('over'); });
+const dragging = on => document.body.classList.toggle('dragging', on);
+for (const n of ['dragenter', 'dragover']) addEventListener(n, e => { e.preventDefault(); dragging(true); });
+for (const n of ['dragleave', 'drop']) addEventListener(n, e => { e.preventDefault(); dragging(false); });
 addEventListener('drop', async e => { const f = await filesFromDrop(e.dataTransfer); if (f.length) load(f); });
-$('sample').onclick = async () => {
-  clearError(); const y = new Date().getFullYear() - (new Date().getMonth() < 6 ? 1 : 0), s = sampleData(y);
-  S.preset = s; S.apple = false; await ready(s.acts, null);
-};
+for (const r of document.getElementsByName('source')) r.onchange = () => { const apple = r.value === 'apple'; $('howApple').hidden = !apple; $('howStrava').hidden = apple; };
 
-async function ready(acts, files) {
-  S.all = acts; S.files = files;
+// The sample is loaded behind the landing page, so trying it only means showing the editor.
+async function sample() {
+  const y = new Date().getFullYear() - (new Date().getMonth() < 6 ? 1 : 0), s = sampleData(y);
+  S.preset = s; S.apple = false; ready(s.acts, null); await useYear();
+}
+const playSample = () => { $('playSample').hidden = true; return build({ at: SAMPLE_START, play: true }); };
+$('playSample').onclick = playSample;
+$('sample').onclick = () => { clearError(); view('edit'); if (!S.film && !building) playSample(); };
+$('restart').onclick = async () => { clearError(); stop(); view('landing'); if (!S.preset.name) { await sample(); await build({ at: 0, play: !calm }); } };
+
+function ready(acts, files) {
+  S.all = acts; S.files = files; S.edits.clear();
   const count = {}; for (const a of acts) count[a.date.getFullYear()] = (count[a.date.getFullYear()] ?? 0) + 1;
   const years = Object.keys(count).map(Number).sort((a, b) => b - a);
   // In January the newest year has hardly begun, so offer the last full one.
   const pick = years.length > 1 && count[years[0]] < 15 && count[years[1]] > count[years[0]] ? years[1] : years[0];
   $('year').replaceChildren(...years.map(y => new Option(`${y} (${count[y]} activities)`, y, false, y === pick)));
-  if (S.preset.name) $('name').value = S.preset.name; else restore();
-  if (S.preset.next) $('next').value = S.preset.next;
-  $('step2').hidden = false; await useYear(); $('step2').scrollIntoView({ behavior: 'smooth' });
+  $('year').disabled = years.length < 2; $('privacy').checked = true;
+  if (S.preset.name) { $('name').value = S.preset.name; setNext(S.preset.next); } else restore();
 }
 
-// ---- Step 2: the details ----
 async function useYear() {
-  S.year = +$('year').value; stop(); $('step3').hidden = true; $('make').disabled = true;
-  S.acts = S.all.filter(a => a.date.getFullYear() === S.year);
-  if (S.files) { busy('Reading your routes…'); S.badFiles = await loadTracks(S.acts, S.files, p => busy('Reading your routes…', p)); }
-  busy(''); $('make').disabled = false;
+  S.year = +$('year').value; $('yearText').textContent = S.year; $('nextTitle').textContent = `What's next in ${S.year + 1}`;
+  S.acts = S.all.filter(a => a.date.getFullYear() === S.year); let bad = 0;
+  if (S.files) bad = await loadTracks(S.acts, S.files, p => busy('Reading your routes', p));
   const gps = S.acts.filter(a => a.track).length;
-  $('summary').textContent = `${S.acts.length} activities in ${S.year}, ${gps} with a route to draw.` + (S.badFiles ? ` ${S.badFiles} route files couldn't be read and were skipped.` : '');
-  const maybe = S.acts.filter(a => a.race), top = [...maybe].sort((a, b) => b.marked - a.marked || b.elapsed - a.elapsed).slice(0, 6);
-  $('races').replaceChildren(...maybe.map(a => raceRow(a, top.includes(a))));
-  if (S.apple) {
-    if (!gps) $('summary').textContent += ' The app or watch that recorded these doesn\'t share its maps with Apple Health, so there is nothing to draw. Use a Strava export instead.';
-    // Apple Health keeps no race names, so offer the year's biggest efforts to choose from.
-    const big = S.acts.filter(a => !a.race).sort((a, b) => b.moving - a.moving).slice(0, 8).sort((a, b) => a.date - b.date);
-    $('races').append(Object.assign(document.createElement('p'), { className: 'note', textContent: 'Apple Health doesn\'t keep race names. These are your longest workouts. Tick your races and type in their names.' }), ...big.map(a => raceRow(a, false)));
-  } else if (!maybe.length) $('races').append(Object.assign(document.createElement('p'), { className: 'note empty', textContent: 'No races found by name. Pick any from the list below, or leave this empty.' }));
-  fillAdd();
+  $('summary').textContent = `${S.acts.length} activities, ${gps} with a route to draw.` + (bad ? ` ${bad} route files couldn't be read and were skipped.` : '')
+    + (S.apple && !gps ? ' The app or watch that recorded these doesn\'t share its maps with Apple Health, so there is nothing to draw. Use a Strava export instead.' : '');
+  const maybe = S.acts.filter(a => a.race), top = [...maybe].sort((a, b) => b.marked - a.marked || b.elapsed - a.elapsed).slice(0, MAX_RACES);
+  S.on = new Set(top.map(a => a.id));
+  // Apple Health keeps no race names, so offer the year's biggest efforts to choose from.
+  S.suggest = [...maybe, ...S.apple ? S.acts.filter(a => !a.race).sort((a, b) => b.moving - a.moving).slice(0, 8).sort((a, b) => a.date - b.date) : []].map(a => a.id);
+  renderRaces();
 }
-const day = a => a.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-const far = a => a.dist > 300 ? ($('units').value === 'km' ? `${(a.dist / 1000).toFixed(1)} km` : `${(a.dist / 1609.344).toFixed(1)} mi`) : hms(a.moving);
-function raceRow(a, on) {
-  const d = document.createElement('div'), p = S.preset.details?.[a.name] ?? {}; d.className = 'race'; d.dataset.id = a.id;
-  const input = (cls, value, label, extra = {}) => Object.assign(document.createElement('input'), { className: cls, value, ariaLabel: label, ...extra });
-  d.append(input('ron', '', `Feature ${a.name}`, { type: 'checkbox', checked: on }), input('rname', a.name, 'Race name', { maxLength: 34 }),
-    input('rtime', p.result ?? hms(a.elapsed), 'Time', { maxLength: 12 }), input('rplace', p.place ?? '', 'Placing', { placeholder: 'Placing', maxLength: 26 }));
-  const s = document.createElement('small'); s.textContent = `${day(a)}, ${far(a)}${a.track ? '' : ', no route (shown as a card)'}`; d.append(s); return d;
-}
-function fillAdd() {
-  const have = new Set([...document.querySelectorAll('.race')].map(d => d.dataset.id));
-  $('addRace').replaceChildren(new Option('Choose…', ''), ...S.acts.filter(a => !have.has(a.id)).map(a => new Option(`${day(a)}  ${a.name}  (${far(a)})`, a.id)));
-}
-$('addRace').onchange = e => {
-  const a = S.acts.find(a => a.id === e.target.value); if (!a) return;
-  document.querySelector('.empty')?.remove(); $('races').append(raceRow(a, true)); fillAdd(); limit();
-};
-function limit() { const on = document.querySelectorAll('.ron:checked').length; for (const c of document.querySelectorAll('.ron')) c.disabled = on >= 6 && !c.checked; }
-$('races').addEventListener('change', limit);
-$('year').onchange = () => useYear().catch(fail);
 
-$('theme').replaceChildren(...Object.entries(THEMES).map(([k, t]) => new Option(t.label, k)));
-if (!/^en-US|^en$/.test(navigator.language)) $('units').value = 'km';
-const KEEP = ['name', 'units', 'theme', 'next'];
-function restore() { try { const o = JSON.parse(localStorage.getItem('humblebrag') ?? '{}'); for (const k of KEEP) $(k).value = o[k] ?? (k === 'name' || k === 'next' ? '' : $(k).value); } catch { /* storage is optional */ } }
-function remember() { if (S.preset.name) return; try { localStorage.setItem('humblebrag', JSON.stringify(Object.fromEntries(KEEP.map(k => [k, $(k).value])))); } catch { /* storage is optional */ } }
+// ---- Races ----
+const day = a => a.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
+const units = () => $('edit').elements.units.value;
+const far = a => a.dist > 300 ? (units() === 'km' ? `${(a.dist / 1000).toFixed(1)} km` : `${(a.dist / 1609.344).toFixed(1)} mi`) : hms(a.moving);
+function words(a) {
+  if (!S.edits.has(a.id)) { const p = S.preset.details?.[a.name] ?? {}; S.edits.set(a.id, { name: a.name, result: p.result ?? hms(a.elapsed), place: p.place ?? '' }); }
+  return S.edits.get(a.id);
+}
+function bibCard(a) {
+  const w = words(a);
+  const input = (key, cls, label, extra) => el('input', { className: cls, value: w[key], ariaLabel: label, ...extra, oninput: e => { w[key] = e.target.value; fit(e.target); live(); } });
+  const fit = i => i.classList.toggle('long', i.value.length > 8);
+  const time = input('result', 'rtime', 'Time', { maxLength: 12 }); fit(time);
+  const card = el('div', { className: 'bib' },
+    el('div', { className: 'sheet' }, el('div', { className: 'strip' }, input('name', 'rname', 'Race name', { maxLength: 34 })), time,
+      input('place', 'rplace', 'Placing', { placeholder: 'Add a placing', maxLength: 26 }),
+      el('p', { className: 'meta', textContent: `${day(a)}, ${far(a)}${a.track ? '' : ', no route to draw'}` })),
+    el('button', { type: 'button', className: 'text', textContent: 'Leave out', ariaLabel: `Leave out ${a.name}`, onclick: () => toggleRace(a, false) }));
+  card.dataset.id = a.id; return card;
+}
+function renderRaces() {
+  const on = S.acts.filter(a => S.on.has(a.id)), full = on.length >= MAX_RACES, offer = S.acts.filter(a => S.suggest.includes(a.id) && !S.on.has(a.id)).slice(0, 8);
+  $('races').replaceChildren(...on.map(bibCard));
+  $('raceCount').textContent = full ? `${on.length} of ${MAX_RACES}. Leave one out to add another` : `${on.length} of ${MAX_RACES}`;
+  $('raceHint').textContent = on.length ? 'Type on a bib to fix a time or add your placing.'
+    : S.apple ? 'Apple Health doesn\'t keep race names. These are your longest workouts. Add your races and type in their names.'
+    : 'No races found by name. Add any activity below, or leave this empty.';
+  $('suggest').replaceChildren(...offer.map(a => el('div', { className: 'pick' }, el('span', { className: 'when', textContent: day(a) }), el('span', { className: 'what', textContent: a.name }), el('span', { className: 'far', textContent: far(a) }),
+    el('button', { type: 'button', className: 'text', textContent: 'Add', ariaLabel: `Add ${a.name}, ${day(a)}`, disabled: full, onclick: () => toggleRace(a, true) }))));
+  $('addRace').replaceChildren(new Option('Choose an activity', ''), ...S.acts.filter(a => !S.on.has(a.id)).map(a => new Option(`${day(a)}  ${a.name}  (${far(a)})`, a.id)));
+  $('addRace').disabled = full;
+}
+function toggleRace(a, on) {
+  if (on) S.on.add(a.id); else { S.on.delete(a.id); if (!S.suggest.includes(a.id)) S.suggest.push(a.id); }
+  renderRaces(); rebuildSoon(on ? a.id : null);
+  // The button that was pressed is gone, so put keyboard users somewhere sensible.
+  if (on) document.querySelector(`.bib[data-id="${CSS.escape(a.id)}"] .rname`)?.focus({ preventScroll: true }); else $('addRace').focus({ preventScroll: true });
+}
+$('addRace').onchange = e => { const a = S.acts.find(a => a.id === e.target.value); if (a) toggleRace(a, true); };
+
+// ---- Next year ----
+const WHEN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec', 'Spring', 'Summer', 'Fall', 'Autumn', 'Winter'];
+const rows = () => [...$('next').children];
+const nextText = () => rows().map(r => { const n = r.querySelector('input').value.trim(), w = r.querySelector('select').value; return n && (w ? `${w}  ${n}` : n); }).filter(Boolean).join('\n');
+function planRow(r = { when: '', name: '' }) {
+  const when = el('select', { ariaLabel: 'Month' }, new Option('Month', ''), ...WHEN.map(w => new Option(w, w)));
+  when.value = WHEN.find(w => w.toLowerCase() === r.when.toLowerCase()) ?? '';
+  const name = el('input', { value: r.name, placeholder: 'Add a race', ariaLabel: 'Upcoming race', maxLength: 60 });
+  const x = el('button', { type: 'button', className: 'icon', ariaLabel: 'Remove', innerHTML: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>' });
+  const row = el('div', { className: 'plan' }, when, name, x), changed = () => { x.hidden = !name.value; spare(); live(); };
+  x.hidden = !name.value; when.onchange = name.oninput = changed;
+  x.onclick = () => { row.remove(); spare(); live(); rows().at(-1).querySelector('input').focus({ preventScroll: true }); };
+  // Pasting a whole list fills one row per line.
+  name.onpaste = e => { const s = e.clipboardData.getData('text'); if (!/\n/.test(s.trim())) return; e.preventDefault(); setNext(`${nextText()}\n${s}`); live(); rows().at(-1).querySelector('input').focus({ preventScroll: true }); };
+  return row;
+}
+/** Keeps one empty row at the end, until there are seven. */
+function spare() { if (rows().length < MAX_NEXT && (rows().at(-1)?.querySelector('input').value ?? 'x')) $('next').append(planRow()); }
+function setNext(s) { $('next').replaceChildren(...parseNext(s ?? '').map(planRow)); spare(); }
 
 /** "Apr  City Marathon" -> {when:'Apr', name:'City Marathon'}. Lines without a month still work. */
 export function parseNext(s) {
@@ -115,55 +167,140 @@ export function parseNext(s) {
   });
 }
 
-$('form').onsubmit = async e => {
-  e.preventDefault(); clearError(); stop(); remember(); $('make').disabled = true;
-  const races = {};
-  for (const d of document.querySelectorAll(".race")) if (d.querySelector('.ron').checked) races[d.dataset.id] = { name: d.querySelector('.rname').value.trim(), result: d.querySelector('.rtime').value.trim(), place: d.querySelector('.rplace').value.trim() };
-  try {
-    S.film?.dispose(); S.film = null; busy('Building your mountains…');
-    const fresh = document.createElement('canvas'); fresh.id = 'film'; fresh.setAttribute('aria-label', 'Film preview'); $('film').replaceWith(fresh);
-    const acts = prepareTracks(S.acts, new Set(Object.keys(races)), $('privacy').checked);
-    S.film = await createFilm(fresh, acts, { name: $('name').value.trim(), year: S.year, units: $('units').value, theme: $('theme').value, races, next: parseNext($('next').value) }, p => busy('Building your mountains…', p));
-    busy(''); $('step3').hidden = false; $('download').hidden = true;
-    $('flat').hidden = !S.film.flat; $('flat').textContent = 'Some mountain data didn\'t download, so part of the film is flat. Check your connection, turn off any ad blocker for this page, and choose "Make my film" again.';
-    S.t = 0; start(); $('step3').scrollIntoView({ behavior: 'smooth' });
-  } catch (err) { busy(''); fail(err); } finally { $('make').disabled = false; }
-};
+// ---- Look ----
+const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return .3 * r + .59 * g + .11 * b; };
+$('themes').replaceChildren(...Object.entries(THEMES).map(([k, t], i) => {
+  const l = el('label'), stops = t.dawn.map((c, j) => `<stop offset="${j / (t.dawn.length - 1)}" stop-color="${c}"/>`).join('');
+  l.innerHTML = `<input type="radio" name="theme" value="${k}"${i ? '' : ' checked'}><svg viewBox="0 0 88 56" aria-hidden="true"><defs><linearGradient id="sky-${k}" x2="0" y2="1">${stops}</linearGradient></defs>
+    <path fill="url(#sky-${k})" d="M0 0h88v56H0z"/><path fill="${t.mid}" d="M0 40 14 28l8 6 16-18 12 14 8-6 14 14 16-8v26H0z"/><path fill="${t.snow}" d="m38 16-8 9 5-1 3 3 4-3 5 2z"/><path fill="${t.low}" d="M0 48l20-8 18 9 24-10 26 8v9H0z"/>
+    <path fill="none" stroke="${t.fresh}" stroke-width="2" d="M6 52c14-8 24 2 36-4"/><path fill="none" stroke="${t.race}" stroke-width="2" d="M48 48c12-7 20 2 34-3"/></svg>`;
+  l.append(t.label); return l;
+}));
+function paintPage() {
+  const t = THEMES[$('edit').elements.theme.value], css = document.documentElement.style;
+  for (const k of ['ink', 'paper', 'fresh', 'race']) css.setProperty(`--${k}`, t[k]);
+  css.setProperty('--on-race', lum(t.race) > .6 ? '#15181b' : '#fff');
+}
+if (!/^en-US|^en$/.test(navigator.language)) $('edit').elements.units.value = 'km';
 
-// ---- Step 3: play and save ----
+const store = { get name() { return $('name').value; }, set name(v) { $('name').value = v; }, get next() { return nextText(); }, set next(v) { setNext(v); } };
+for (const k of ['units', 'theme']) Object.defineProperty(store, k, { get: () => $('edit').elements[k].value, set: v => { for (const r of $('edit').elements[k]) if (r.value === v) r.checked = true; } });
+const KEEP = ['name', 'units', 'theme', 'next'];
+function restore() {
+  let o = {}; try { o = JSON.parse(localStorage.getItem('humblebrag') ?? '{}'); } catch { /* storage is optional */ }
+  for (const k of KEEP) store[k] = o[k] ?? (k === 'name' || k === 'next' ? '' : store[k]); paintPage();
+}
+function remember() { if (S.preset.name) return; try { localStorage.setItem('humblebrag', JSON.stringify(Object.fromEntries(KEEP.map(k => [k, store[k]])))); } catch { /* storage is optional */ } }
+
+// ---- Building the film ----
+let job = 0, building = false, timer = 0;
+/** Words and units: the film reads these every frame, so changing them is instant. */
+function live() {
+  remember(); if (!S.cfg) return;
+  S.cfg.name = store.name.trim(); S.cfg.units = store.units; S.cfg.next = parseNext(store.next);
+  for (const id in S.cfg.races) { const w = S.edits.get(id); if (w) S.cfg.races[id] = { name: w.name.trim(), result: w.result.trim(), place: w.place.trim() }; }
+  if (!S.playing && !S.saving) show();
+}
+/** Year, colours, privacy and the set of races need the landscape built again. The old film stays up meanwhile. */
+async function build({ at = S.t, play = S.playing, race = null, quiet = false } = {}) {
+  clearTimeout(timer); const id = ++job; building = true; stop(); clearError(); $('save').disabled = true;
+  const say = p => { if (id !== job) throw new Error('CANCELLED'); if (!quiet) busy('Building your mountains', p); };
+  const chosen = S.acts.filter(a => S.on.has(a.id)), canvas = el('canvas', { id: 'film', role: 'img', ariaLabel: 'Film preview' }); let film = null;
+  const cfg = { name: '', year: S.year, units: 'mi', theme: store.theme, races: Object.fromEntries(chosen.map(a => [a.id, { ...words(a) }])), next: [] };
+  try {
+    say(0); film = await createFilm(canvas, prepareTracks(S.acts, S.on, $('privacy').checked), cfg, say); say(1);
+  } catch (e) {
+    film?.dispose(); if (id !== job) return;
+    building = false; busy(''); $('save').disabled = !S.film; if (quiet) { console.warn(e); $('playSample').hidden = !!S.film; } else fail(e); return;
+  }
+  building = false; busy(''); const old = S.film; S.film = film; S.cfg = cfg; live();
+  S.t = (race && raceTime(race)) ?? at; film.draw(S.t); $('film').replaceWith(canvas); old?.dispose();
+  drawRidge($('ridge'), film.timeline); $('playSample').hidden = true; $('flat').hidden = !film.flat;
+  $('play').disabled = $('scrub').disabled = $('save').disabled = false; show(); if (play && race == null) start();
+}
+let soon = {};
+function rebuildSoon(race) {
+  // Several quick changes make one rebuild. Whatever was playing carries on afterwards.
+  soon = { race: race ?? null, play: S.playing || (timer ? soon.play : false) }; clearTimeout(timer); $('save').disabled = true;
+  timer = setTimeout(() => { timer = 0; build(soon); }, 450);
+}
+const raceTime = id => { const b = S.film?.timeline.beats.find(b => b.race?.id === id); return b ? b.slam + .75 : null; };
+
+$('edit').onsubmit = e => e.preventDefault();
+$('name').oninput = live;
+$('year').onchange = async () => { stop(); $('panel').inert = true; try { await useYear(); $('panel').inert = false; await build({ at: 0, play: !calm }); } catch (e) { busy(''); fail(e); } finally { $('panel').inert = false; } };
+$('privacy').onchange = () => rebuildSoon();
+$('redraw').onclick = () => build();
+for (const r of $('edit').elements.units) r.onchange = () => { renderRaces(); live(); };
+for (const r of $('edit').elements.theme) r.onchange = () => { paintPage(); remember(); rebuildSoon(); };
+
+// Working on part of the film? Show that part.
+$('edit').addEventListener('focusin', e => {
+  const typing = e.target.matches('input:not([type=radio], [type=checkbox]), .plan select'); if (!typing) return;
+  const card = e.target.closest('[data-id]'), t = card ? raceTime(card.dataset.id) : +e.target.closest('[data-seek]')?.dataset.seek;
+  if (small.matches && !document.body.classList.contains('mini')) {
+    const y = e.target.getBoundingClientRect().top; mini(true); scrollBy(0, e.target.getBoundingClientRect().top - y);
+    if (e.target.getBoundingClientRect().top < 290) e.target.scrollIntoView({ block: 'center' });
+  }
+  if (S.film && !building && t) { stop(); S.t = t; show(); }
+});
+function mini(on) { document.body.classList.toggle('mini', on); }
+
+// ---- Playing ----
 let raf = 0, last = 0;
+function show() { if (!S.film) return; S.film.draw(S.t); mark(S.t); }
+function mark(t) { $('scrub').value = t; $('scrub').setAttribute('aria-valuetext', `${Math.floor(t)} of ${FILM.length} seconds`); moveRidge($('ridge'), t); }
 function tick(now) {
   if (!S.playing) return;
-  S.t += Math.min(.1, (now - last) / 1000); last = now; if (S.t >= FILM.length) S.t = 0;
-  S.film.draw(S.t); $('scrub').value = S.t; raf = requestAnimationFrame(tick);
+  S.t += Math.min(.1, Math.max(0, now - last) / 1000); last = now; if (S.t >= FILM.length) S.t = 0;
+  show(); raf = requestAnimationFrame(tick);
 }
-function start() { cancelAnimationFrame(raf); S.playing = true; last = performance.now(); $('play').textContent = 'Pause'; raf = requestAnimationFrame(tick); }
-function stop() { S.playing = false; cancelAnimationFrame(raf); $('play').textContent = 'Play'; S.saving?.abort(); }
-$('play').onclick = () => S.playing ? stop() : start();
-$('scrub').oninput = e => { stop(); S.t = +e.target.value; S.film.draw(S.t); };
+function playing(on) { S.playing = on; cancelAnimationFrame(raf); document.body.classList.toggle('playing', on); $('play').ariaLabel = on ? 'Pause' : 'Play'; }
+function start() { if (!S.film || S.saving) return; playing(true); last = performance.now(); raf = requestAnimationFrame(tick); }
+function stop() { playing(false); }
+const playPause = () => { if (S.playing) return stop(); if (small.matches && document.body.classList.contains('mini')) { mini(false); scrollTo({ top: 0 }); } start(); };
+$('play').onclick = playPause;
+document.querySelector('.frame').addEventListener('click', e => { if (e.target.id === 'film' && !building) playPause(); });
+$('scrub').oninput = e => { stop(); S.t = +e.target.value; show(); };
 
-let blob = null, url = '';
+// ---- Saving ----
+let url = '';
 const fileName = () => `humblebrag-${S.year}.mp4`;
 $('save').onclick = async () => {
-  clearError(); stop(); const lock = await navigator.wakeLock?.request('screen').catch(() => null);
-  S.saving = new AbortController(); $('save').disabled = $('play').disabled = $('scrub').disabled = $('make').disabled = true; $('cancel').hidden = false;
+  clearError(); stop(); const note = $('saveNote').textContent, from = S.t;
+  S.saving = new AbortController(); $('play').disabled = $('scrub').disabled = $('panel').inert = true; $('save').hidden = true; $('cancel').hidden = false; let blob = null;
+  const lock = await navigator.wakeLock?.request('screen').catch(() => null);
   try {
-    blob = await saveVideo($('film'), S.film, { signal: S.saving.signal, onProgress: p => busy(`Saving your video, ${Math.round(p * 100)}%. Keep this tab open and in front.`, p) });
-    URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
-    Object.assign($('download'), { href: url, download: fileName(), hidden: false });
-    const file = new File([blob], fileName(), { type: 'video/mp4' });
-    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-      // Phones: the share sheet is how a video gets into Photos. It needs a fresh tap.
-      $('download').textContent = 'Save to Photos or share'; $('download').onclick = e => { e.preventDefault(); navigator.share({ files: [file] }).catch(() => {}); };
-      $('saveNote').textContent = 'Your video is ready. Tap the button, then choose Save Video.';
-    } else { $('download').click(); $('saveNote').textContent = 'Saved to your Downloads folder.'; }
-  } catch (e) { fail(e); } finally {
-    lock?.release(); S.saving = null; busy(''); $('save').disabled = $('play').disabled = $('scrub').disabled = $('make').disabled = false; $('cancel').hidden = true;
-  }
+    blob = await saveVideo($('film'), S.film, { signal: S.saving.signal, onProgress: p => { mark(p * FILM.length); $('saveNote').textContent = `Saving, ${Math.round(p * 100)}%. Keep this tab open and in front`; } });
+  } catch (e) { fail(e); }
+  lock?.release(); S.saving = null; $('play').disabled = $('scrub').disabled = $('panel').inert = false; $('save').hidden = false; $('cancel').hidden = true; $('saveNote').textContent = note;
+  S.t = blob ? 0 : from; show(); if (blob) saved(blob);
 };
 $('cancel').onclick = () => S.saving?.abort();
+function saved(blob) {
+  URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
+  const link = $('download'), file = new File([blob], fileName(), { type: 'video/mp4' }), share = matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] });
+  Object.assign(link, { href: url, download: fileName(), onclick: null });
+  if (share) {
+    // Phones: the share sheet is how a video gets into Photos. It needs a fresh tap.
+    link.textContent = 'Save to Photos or share'; link.onclick = e => { e.preventDefault(); navigator.share({ files: [file] }).catch(() => {}); };
+    $('savedTitle').textContent = 'Ready. Now act like someone asked'; $('savedText').textContent = 'Tap the button, then choose Save Video.';
+  } else { link.click(); $('savedText').textContent = `${fileName()} is in your Downloads folder.`; }
+  $('toPhone').hidden = !!share; view('saved'); $('savedTitle').focus({ preventScroll: true }); if (!calm) start();
+}
+$('keepEditing').onclick = () => view('edit');
 
 $('askAi').onclick = async () => {
   const msg = `I'm using a free web page called Humblebrag that turns a Strava or Apple Health export into a video. I'm not technical, so please give me one simple step at a time.\n\nWhat I saw: ${$('errorText').textContent}\nTechnical detail: ${S.lastError}\nBrowser: ${navigator.userAgent}\n\nThe instructions for AI assistants are here: ${REPO}/blob/main/AGENTS.md`;
   try { await navigator.clipboard.writeText(msg); $('askAi').textContent = 'Copied. Paste it into your AI chat.'; } catch { prompt('Copy this message:', msg); }
 };
+
+// ---- First visit: the sample film plays beside the instructions ----
+const SAMPLE_START = 11.9; // matches assets/sample-poster.jpg, so the still turns into the film
+paintPage();
+if (/iPhone/.test(navigator.userAgent)) { const r = document.querySelector('[name=source][value=apple]'); r.checked = true; r.onchange(); }
+sample().then(() => {
+  if (S.loading) return;
+  if (calm || small.matches || navigator.connection?.saveData) $('playSample').hidden = false;
+  else return build({ at: SAMPLE_START, play: true, quiet: true });
+});

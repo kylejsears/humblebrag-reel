@@ -20,9 +20,9 @@ That link is the whole thing. It's a web page. There's nothing to install, no ac
 
 **2. Open [Humblebrag](https://kylejsears.github.io/humblebrag-reel/)** and drop in the file. A computer works best.
 
-**3. Check the details.** Tick the races you want to show off and type in your official times. Add next year's races if you have any planned.
+**3. Watch it, then fix it up.** Your film is built straight away, and you edit beside it. Type your official times and placings on the race bibs, leave out any race you'd rather forget, pick the colours, and add next year's races if you have any planned.
 
-**4. Choose "Make my film", then "Save video".** Post it anywhere that takes vertical video, and add music there.
+**4. Choose "Save video".** Post it anywhere that takes vertical video, and add music there.
 
 No file yet? Choose **Try it with a made-up athlete** on the page.
 
@@ -41,10 +41,10 @@ No file yet? Choose **Try it with a made-up athlete** on the page.
 |---|---|
 | "That file isn't a complete zip" | Get a fresh copy from Strava's email or your iPhone. Don't open it first. |
 | Your Mac turned the zip into a folder | Choose **It's a folder, not a zip** and pick that folder. |
-| The land is flat | The mountain maps didn't download. Turn off any ad blocker for the page and make the film again. |
+| The land is flat | The mountain maps didn't download. Turn off any ad blocker for the page, then choose **Try again** under the film. |
 | "This browser can't save video" | Use an up-to-date Chrome, Edge or Safari on a computer. |
 | Apple Health shows workouts but no routes | Your watch or app doesn't share maps with Apple Health. Use Strava instead. |
-| A race is missing | Use **Add another activity** under the race list. |
+| A race is missing | Use **Add another activity** under the race bibs. |
 | The finish time looks wrong | Your watch may have kept running after the line. Type your official time over it. |
 | Saving is slow | Keep the tab open and in front. Older computers take several minutes. |
 

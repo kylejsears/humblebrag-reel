@@ -5,6 +5,7 @@ import { readGpx, readTcx } from '../src/tracks.js';
 import { buildTimeline, totalsAt, FILM } from '../src/timeline.js';
 import { sampleData } from '../src/sample.js';
 import { metres } from '../src/geo.js';
+import { ridgeHeights } from '../src/ridge.js';
 
 const sample = () => sampleData(2026).acts;
 const raceIds = a => new Set(a.filter(x => x.race).map(x => x.id));
@@ -45,4 +46,11 @@ test('odd years: one activity, only indoor, only races', () => {
   const one = sample().slice(0, 1); assert.equal(buildTimeline(one, new Set()).beats.at(-1).t1, FILM.finale);
   const indoor = sample().filter(a => !a.track); assert.equal(buildTimeline(indoor, new Set()).home, null);
   const races = sample().filter(a => a.race); assert.equal(buildTimeline(races, raceIds(races)).beats.at(-1).t1, FILM.finale);
+});
+
+test('The playback ridge covers the year and is flat before and after it', () => {
+  const a = sample(), h = ridgeHeights(buildTimeline(a, raceIds(a))), at = t => h[Math.round(t / FILM.length * (h.length - 1))];
+  assert.ok(Math.max(...h) > .9); assert.ok(h.every(v => v >= 0 && v <= 1));
+  assert.ok(at(1) < .02); assert.ok(at(28) < .02); assert.ok(at(12) > 0);
+  assert.ok(ridgeHeights(buildTimeline([], new Set())).every(v => v === 0));
 });

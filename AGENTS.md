@@ -26,7 +26,8 @@ Someone who has never used GitHub or a terminal. So:
 | File | What it does |
 |---|---|
 | `index.html`, `style.css` | The page |
-| `src/main.js` | Buttons, forms, error messages, `parseNext()` for next year's races |
+| `src/main.js` | The four panels (landing, loading, edit, saved), live edits, rebuilds, error messages, `parseNext()` for next year's races |
+| `src/ridge.js` | The playback bar: the year as a ridge with a flag for each race |
 | `src/files.js` | Opens a zip (reads only needed parts, zip64 included) or an unzipped folder |
 | `src/tracks.js` | GPX, TCX and FIT readers |
 | `src/strava.js` | `activities.csv`, race detection, **privacy trimming** |
@@ -39,7 +40,16 @@ Someone who has never used GitHub or a terminal. So:
 | `src/themes.js` | **Colours** |
 | `src/export.js` | MP4 saving (WebCodecs through Mediabunny) |
 | `src/sample.js` | The made-up athlete |
+| `assets/sample-poster.jpg` | Still of the sample film at `SAMPLE_START` seconds (in `main.js`), shown until it plays |
 | `data/`, `vendor/`, `fonts/` | Map data, libraries, fonts. Don't hand-edit |
+
+## The page
+
+- The film sits on one side and the panel beside it changes. `body[data-view]` says which panel is showing.
+- Dropping an export builds the film at once from the detected races. There is no "make" button.
+- Words and units change instantly (`live()`), because `draw(t)` reads them each time. Year, colours, privacy and the set of races need a rebuild (`rebuildSoon()`).
+- Typing in a field moves the film to the moment that shows it. On phones the film shrinks and stays in view.
+- The page takes its colours from the chosen theme (`paintPage()`), so use the variables in `style.css`, not fixed colours.
 
 ## The film
 

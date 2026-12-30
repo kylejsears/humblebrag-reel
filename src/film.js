@@ -32,13 +32,15 @@ const num = n => Math.round(n).toLocaleString('en-US');
 /**
  * acts: this year's activities from prepareTracks().
  * s: { name, year, units:'mi'|'km', theme, races:{id:{name,result,place}}, next:[{when,name}] }
+ * The page may change name, units, next and the words inside races at any time and draw again.
+ * A different year, theme or set of races needs a new film.
  */
 export async function createFilm(canvas, acts, s, onProgress = () => {}) {
   const T = THEMES[s.theme] ?? THEMES.alpenglow, ctx = canvas.getContext('2d', { alpha: false });
   canvas.width = W; canvas.height = H;
   const tl = buildTimeline(acts, new Set(Object.keys(s.races)));
-  const metric = s.units === 'km', dist = m => metric ? m / 1000 : m / 1609.344, climb = m => metric ? m : m * 3.28084;
-  const dU = metric ? 'km' : 'mi', cU = metric ? 'm' : 'ft';
+  let metric, dU, cU; // set at the top of draw(), so units can change without a new film
+  const dist = m => metric ? m / 1000 : m / 1609.344, climb = m => metric ? m : m * 3.28084;
   await Promise.all([600, 700, 800].map(w => document.fonts.load(`${w} 40px "Barlow Condensed"`)).concat([400, 600].map(w => document.fonts.load(`${w} 40px Barlow`)))).catch(() => {});
 
   // --- 3D set-up ---
@@ -59,15 +61,15 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
   }
   if (tl.home) wanted.set(tl.home, { items: tl.home.acts });
   const sets = new Map(); let done = 0, flat = 0;
-  onProgress(0);
-  for (const [key, w] of wanted) {
+  const dispose = () => { gl.dispose(); gl.forceContextLoss(); };
+  try { onProgress(0); for (const [key, w] of wanted) {
     const fr = frameFor(w.items.map(a => a.track), w.race ? { pad: 1.75, min: 5000, max: 160000 } : { pad: 1.35, min: 9000, max: 80000, trim: w.items.length > 3 ? .03 : 0 });
     const terrain = await buildTerrain(fr, T); if (!terrain.ok) flat++;
     const rib = buildRibbons(w.items.map(a => ({ track: a.track, t0: a.t0, t1: a.t1, race: !!w.race || tl.races.includes(a) })), terrain, T);
     const scene = new THREE.Scene(); scene.add(terrain.mesh, rib.group);
     sets.set(key, { scene, terrain, rib, labels: w.race ? [] : pickLabels(fr, terrain) });
     onProgress(++done / wanted.size); await new Promise(r => setTimeout(r));
-  }
+  } } catch (e) { dispose(); throw e; } // the page throws from onProgress to cancel
 
   function pickLabels(fr, terrain) {
     const out = [];
@@ -177,6 +179,7 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
   const cuts = [FILM.intro, ...tl.beats.map(b => b.t1).filter(x => x < FILM.finale - .01), FILM.finale, FILM.teaser];
 
   function draw(t) {
+    metric = s.units === 'km'; dU = metric ? 'km' : 'mi'; cU = metric ? 'm' : 'ft';
     t = clamp(t, 0, FILM.length - 1e-3);
     ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = 1;
     sky(T.sky, [0, .55, 1]);
@@ -234,5 +237,5 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
     }
   }
 
-  return { draw, timeline: tl, flat, sets: sets.size, dispose() { gl.dispose(); gl.forceContextLoss(); } };
+  return { draw, timeline: tl, flat, sets: sets.size, dispose };
 }
