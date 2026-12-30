@@ -2,6 +2,8 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<!-- Privacy lock: only this page's own scripts may run, and the only outside requests allowed are for elevation maps. This also stops a web host from adding analytics. -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src blob:; worker-src 'self' blob:; connect-src https://s3.amazonaws.com/elevation-tiles-prod/; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Humblebrag: your year of activity as a 30-second video</title>
 <meta name="description" content="Drop in your Strava or Apple Health export and get a 30-second vertical film with real 3D mountains. Free, and your data stays on your device.">

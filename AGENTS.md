@@ -14,7 +14,7 @@ Someone who has never used GitHub or a terminal. So:
 
 ## Rules for changes
 
-1. **No server, no uploads, no analytics.** Activity data must never leave the browser. The only network requests are for elevation tiles.
+1. **No server, no uploads, no analytics.** Activity data must never leave the browser. The only network requests are for elevation tiles. The Content-Security-Policy in `index.html` enforces this, so don't loosen it.
 2. **"Hide where I live" stays on by default.** Don't weaken `prepareTracks()` in `src/strava.js`.
 3. **No build step.** `index.html` loads `src/*.js` directly as ES modules, and the host (Cloudflare, or GitHub Pages for copies) serves the folder as it is. Use relative paths. No CDN links: libraries live in `vendor/`.
 4. **`draw(t)` must depend only on `t`** and the film's inputs. No `Date.now()` or `Math.random()` while drawing. The preview and saved video rely on this.
