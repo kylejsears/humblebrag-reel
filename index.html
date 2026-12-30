@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Humblebrag: your year of activity as a 30-second video</title>
+<meta name="description" content="Drop in your Strava or Apple Health export and get a 30-second vertical film with real 3D mountains. Free, and your data stays on your device.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a1218'/%3E%3Cpath d='M3 25 12 9l5 8 3-4 9 12z' fill='%23ffd84d'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <h1>Humblebrag</h1>
+  <p class="lead">Feed it your Strava or Apple Health export. Get a 30-second highlight reel your group chat didn't ask for.</p>
+</header>
+
+<main>
+<section id="step1">
+  <h2>Add your activity data</h2>
+  <label id="drop" for="zip">
+    <strong>Drop your Strava or Apple Health export here</strong>
+    <span>or click to choose the .zip file</span>
+    <input id="zip" type="file" accept=".zip,application/zip">
+  </label>
+  <p class="row">
+    <button type="button" class="quiet" id="pickFolder">It's a folder, not a zip</button>
+    <button type="button" class="quiet" id="sample">Try it with a made-up athlete</button>
+  </p>
+  <input id="folder" type="file" webkitdirectory hidden>
+  <p class="note">Your file is read on this device and never uploaded. From Apple Health, only workouts are used. To draw the mountains, the page downloads public elevation maps for the places you were active.</p>
+  <details>
+    <summary>How do I get my export from Strava?</summary>
+    <ol>
+      <li>On a computer or in your phone's browser (not the Strava app), sign in at <a href="https://www.strava.com/account" target="_blank" rel="noopener">strava.com/account</a>.</li>
+      <li>Find "Download or Delete Your Account" and choose <b>Get Started</b>. You are not deleting anything.</li>
+      <li>Choose <b>Request download</b> (the download step, not the delete step).</li>
+      <li>Wait for the email from Strava. It can take a few hours.</li>
+      <li>Download the file from the email, then drop it in the box above.</li>
+    </ol>
+  </details>
+  <details>
+    <summary>How do I get my export from Apple Health?</summary>
+    <ol>
+      <li>On your iPhone, open the <b>Health</b> app and tap your picture or initials at the top.</li>
+      <li>Scroll to the bottom and tap <b>Export All Health Data</b>. It can take several minutes.</li>
+      <li>Send the file to your computer with AirDrop, or save it to Files.</li>
+      <li>Drop it in the box above.</li>
+    </ol>
+    <p class="note">This works best with an Apple Watch. Some brands, Garmin among them, send workouts to Apple Health without the map, and then there is no route to draw.</p>
+  </details>
+</section>
+
+<section id="step2" hidden>
+  <h2>Check the details</h2>
+  <p id="summary"></p>
+  <form id="form">
+    <div class="grid">
+      <label>Name on the film <input id="name" maxlength="28" autocomplete="off"></label>
+      <label>Year <select id="year"></select></label>
+      <label>Distances in <select id="units"><option value="mi">miles and feet</option><option value="km">kilometres and metres</option></select></label>
+      <label>Colours <select id="theme"></select></label>
+    </div>
+
+    <fieldset>
+      <legend>Races to feature (up to 6)</legend>
+      <p class="note">Times come from your export. Type over them with your official time, and add a placing if you have one.</p>
+      <div id="races"></div>
+      <label class="add">Add another activity <select id="addRace"></select></label>
+    </fieldset>
+
+    <label>What's next? One race per line, month first
+      <textarea id="next" rows="5" placeholder="Apr  City Marathon&#10;Sep  Mountain Ultra"></textarea>
+    </label>
+
+    <label class="check"><input type="checkbox" id="privacy" checked> <span><b>Hide where I live.</b> Leaves a blank circle around places you often start or finish, and trims the ends off every route except featured races.</span></label>
+    <button class="main" id="make">Make my film</button>
+  </form>
+</section>
+
+<section id="step3" hidden>
+  <h2>Your film</h2>
+  <div class="player">
+    <canvas id="film" width="1080" height="1920" aria-label="Film preview"></canvas>
+    <div class="side">
+      <p class="row"><button type="button" class="quiet" id="play">Pause</button><input id="scrub" type="range" min="0" max="30" step="0.01" value="0" aria-label="Position in the film"></p>
+      <button type="button" class="main" id="save">Save video</button>
+      <button type="button" class="quiet" id="cancel" hidden>Cancel</button>
+      <a id="download" class="main" hidden>Download again</a>
+      <p id="saveNote" class="note">Saves a 1080 × 1920 MP4 with no sound. Add music when you post it. Cuts land on the beat of any 120 BPM song.</p>
+      <p id="flat" class="note warn" hidden></p>
+    </div>
+  </div>
+</section>
+
+<div id="status" role="status" hidden><p id="statusText"></p><progress id="bar" max="1" value="0"></progress></div>
+<div id="error" role="alert" hidden><p id="errorText"></p><button type="button" class="quiet" id="askAi">Copy a help message for ChatGPT or Claude</button></div>
+</main>
+
+<footer>
+  <p>Free and open source. <a href="https://github.com/kylejsears/humblebrag-reel">Instructions and code</a>. Not affiliated with Strava.</p>
+  <p>Terrain from <a href="https://registry.opendata.aws/terrain-tiles/">Terrain Tiles</a>, coastlines and towns from <a href="https://www.naturalearthdata.com/">Natural Earth</a>. <a href="https://github.com/kylejsears/humblebrag-reel/blob/main/CREDITS.md">Full credits</a></p>
+</footer>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>

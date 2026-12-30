@@ -1,0 +1,61 @@
+# Humblebrag
+
+**Feed it your Strava or Apple Health export. Get a 30-second highlight reel your group chat didn't ask for.**
+
+### [▶ Open Humblebrag](https://kylejsears.github.io/humblebrag-reel/)
+
+That link is the whole thing. It's a web page. There's nothing to install, no account to make, and it's free.
+
+![Four moments from the film: the globe, a race card, the year's totals, and next year rising behind a ridge](docs/preview.jpg)
+
+## Make your film
+
+**1. Get your data.** Use Strava or Apple Health, whichever you have.
+
+*From Strava:* In a web browser (not the Strava app), sign in at [strava.com/account](https://www.strava.com/account). Under "Download or Delete Your Account", choose **Get Started**, then **Request download**. You are not deleting anything. Strava emails you a link, which can take a few hours.
+
+> **December 2026:** some people's Strava download links are failing with an "AWS Access Key" error. That's a problem at Strava's end. Try again later, or use Apple Health.
+
+*From Apple Health (best with an Apple Watch):* on your iPhone, open **Health**, tap your picture, scroll down and tap **Export All Health Data**. Send the file to your computer. Garmin and some other watches don't pass their maps to Apple Health, so for those use Strava.
+
+**2. Open [Humblebrag](https://kylejsears.github.io/humblebrag-reel/)** and drop in the file. A computer works best.
+
+**3. Check the details.** Tick the races you want to show off and type in your official times. Add next year's races if you have any planned.
+
+**4. Choose "Make my film", then "Save video".** Post it anywhere that takes vertical video, and add music there.
+
+No file yet? Choose **Try it with a made-up athlete** on the page.
+
+## Is my data safe?
+
+- Your activities are read on your own device. They are never uploaded, and nobody running this project can see them.
+- An Apple Health export holds your full medical history, not just workouts. The page skips past everything except workouts. Don't send that file to anyone, including an AI assistant.
+- **Hide where I live** is on by default. It leaves a blank circle around places you often start or finish, and trims both ends of every route.
+- **Featured races keep their full ends.** If a race starts at your door, don't feature it.
+- To draw the mountains, the page downloads public elevation maps from Amazon's servers. Amazon can see which general areas were requested, but not your routes.
+- Watch your film once before you post it. You know your neighbourhood better than the page does.
+
+## Something isn't working
+
+| What you see | What to do |
+|---|---|
+| "That file isn't a complete zip" | Get a fresh copy from Strava's email or your iPhone. Don't open it first. |
+| Your Mac turned the zip into a folder | Choose **It's a folder, not a zip** and pick that folder. |
+| The land is flat | The mountain maps didn't download. Turn off any ad blocker for the page and make the film again. |
+| "This browser can't save video" | Use an up-to-date Chrome, Edge or Safari on a computer. |
+| Apple Health shows workouts but no routes | Your watch or app doesn't share maps with Apple Health. Use Strava instead. |
+| A race is missing | Use **Add another activity** under the race list. |
+| The finish time looks wrong | Your watch may have kept running after the line. Type your official time over it. |
+| Saving is slow | Keep the tab open and in front. Older computers take several minutes. |
+
+Still stuck? [Ask an AI assistant](docs/help-with-ai.md). There are messages there ready to copy.
+
+## Change it
+
+You can make your own version with different colours, wording or timing, even if you've never written code. See [Make your own version](docs/make-your-own-version.md).
+
+## About this page
+
+You're on GitHub, a site where people share the inner workings of software. Everything listed above this text is the source code. You don't need any of it to make a film.
+
+Free to use, change and share under the [MIT licence](LICENSE). [Credits](CREDITS.md). Not affiliated with or endorsed by Strava.

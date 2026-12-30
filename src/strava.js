@@ -1,0 +1,119 @@
+// Turns a Strava export into a tidy list of activities.
+import { readTrack } from './tracks.js';
+import { metres } from './geo.js';
+
+export function parseCsv(text) {
+  const rows = []; let row = [], cell = '', q = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (q) { if (c === '"') { if (text[i + 1] === '"') { cell += '"'; i++; } else q = false; } else cell += c; }
+    else if (c === '"') q = true;
+    else if (c === ',') { row.push(cell); cell = ''; }
+    else if (c === '\n') { row.push(cell); rows.push(row); row = []; cell = ''; }
+    else if (c !== '\r') cell += c;
+  }
+  if (cell || row.length) { row.push(cell); rows.push(row); }
+  return rows;
+}
+
+// Exports in other languages have translated headings, so we fall back to the usual column order.
+const COLUMNS = {
+  id: ['Activity ID', 0, 0], date: ['Activity Date', 0, 1], name: ['Activity Name', 0, 2], type: ['Activity Type', 0, 3],
+  elapsed: ['Elapsed Time', 0, 5], distKm: ['Distance', 0, 6], file: ['Filename', 0, 12],
+  moving: ['Moving Time', 0, 16], distM: ['Distance', 1, 17], gain: ['Elevation Gain', 0, 20], race: ['Competition', 0, -1],
+};
+
+function parseDate(s) {
+  // Strava writes dates in UTC, like "Dec 6, 2026, 3:04:05 PM".
+  const d = new Date(s.replace(/\u202f/g, ' ') + ' UTC');
+  return isNaN(d) ? new Date(s) : d;
+}
+
+const number = s => { const n = parseFloat(String(s ?? '').replace(/[^\d.,-]/g, '').replace(/,(?=\d{3}\b)/g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+
+const RACE_WORDS = /\b(race|marathon|half marathon|ultra|spartan|hyrox|triathlon|ironman|70\.3|10k race|5k race|parkrun|championships?|gran fondo|fondo|tough mudder|trifecta|beast|cim|half|(?:25|30|50|100)\s?km?|(?:50|100)\s?mi(?:ler?)?)\b/i;
+const NOT_RACE = /\b(training|train|prep|recovery|shake ?out|warm ?up|cool ?down|pace|workout|simulation|practice|recon|week|block|easy|long run)\b/i;
+export const looksLikeRace = name => RACE_WORDS.test(name) && !NOT_RACE.test(name);
+
+/** Reads activities.csv only. Fast; no GPS yet. */
+export async function readActivities(files) {
+  const csvPath = [...files.keys()].filter(k => /(^|\/)activities\.csv$/i.test(k)).sort((a, b) => a.length - b.length)[0];
+  if (!csvPath) throw new Error('NO_ACTIVITIES');
+  const root = csvPath.slice(0, -'activities.csv'.length);
+  const rows = parseCsv(new TextDecoder().decode(await files.get(csvPath)()).replace(/^\ufeff/, ''));
+  const head = rows.shift().map(h => h.trim()), english = head.includes('Activity Date');
+  const at = {};
+  for (const [k, [title, nth, fallback]] of Object.entries(COLUMNS)) {
+    const hits = head.flatMap((h, i) => h === title ? [i] : []);
+    at[k] = english ? hits[nth] ?? -1 : fallback;
+  }
+  const out = [];
+  for (const r of rows) {
+    if (r.length < 5) continue;
+    const get = k => at[k] >= 0 ? r[at[k]] ?? '' : '';
+    const date = parseDate(get('date'));
+    if (isNaN(date)) continue;
+    const elapsed = number(get('elapsed')), type = get('type') || 'Workout', name = get('name').trim() || type;
+    const marked = number(get('race')) === 1 || /^true$/i.test(get('race'));
+    out.push({
+      id: get('id'), date, name, type, elapsed, moving: number(get('moving')) || elapsed,
+      dist: number(get('distM')) || number(get('distKm')) * 1000, gain: number(get('gain')),
+      race: marked || looksLikeRace(name), marked, file: get('file') ? root + get('file') : '', track: null,
+    });
+  }
+  if (!out.length) throw new Error(rows.length ? 'BAD_DATES' : 'NO_ACTIVITIES');
+  return out.sort((a, b) => a.date - b.date);
+}
+
+/** Loads the GPS for one year's activities. onProgress gets 0..1. */
+export async function loadTracks(acts, files, onProgress = () => {}) {
+  let bad = 0, last = 0;
+  for (let i = 0; i < acts.length; i++) {
+    const a = acts[i], paths = [a.file].flat().filter(p => files.has(p));
+    if (paths.length && !a.track) try {
+      const t = []; for (const p of paths) t.push(...readTrack(p, await files.get(p)()));
+      a.track = t.length > 1 ? t : null;
+    } catch { bad++; }
+    if (performance.now() - last > 60) { last = performance.now(); onProgress((i + 1) / acts.length); await new Promise(r => setTimeout(r)); }
+  }
+  onProgress(1);
+  return bad;
+}
+
+const thin = (t, max) => { if (t.length <= max) return t; const s = (t.length - 1) / (max - 1); return Array.from({ length: max }, (_, i) => t[Math.round(i * s)]); };
+
+/**
+ * PRIVACY. Without this, a route map points straight at your front door.
+ *  1. Any spot you start from often (4+ times) gets a 400 m blank circle. The circle is
+ *     deliberately off-centre by a random amount, so its middle is not the address.
+ *  2. Everything except races also loses its first and last 200 m.
+ * Returns simplified copies. The originals stay in memory and are never drawn when privacy is on.
+ */
+export function prepareTracks(acts, chosenRaceIds, privacy = true) {
+  const zones = [];
+  if (privacy) {
+    const starts = [];
+    for (const a of acts) if (a.track) for (const p of [a.track[0], a.track.at(-1)]) {
+      const s = starts.find(s => metres(s.at, p) < 250);
+      if (s) s.n++; else starts.push({ at: p, n: 1 });
+    }
+    for (const s of starts) if (s.n >= 4) {
+      const [r1, r2] = crypto.getRandomValues(new Uint32Array(2)), ang = r1 / 2 ** 32 * 2 * Math.PI, d = 60 + r2 / 2 ** 32 * 160;
+      zones.push([s.at[0] + Math.cos(ang) * d / (111320 * Math.cos(s.at[1] * Math.PI / 180)), s.at[1] + Math.sin(ang) * d / 111320]);
+    }
+  }
+  return acts.map(a => {
+    const race = chosenRaceIds.has(a.id);
+    let t = a.track;
+    if (t && privacy) {
+      if (!race) {
+        let i = 0, j = t.length - 1;
+        while (i < j && metres(t[0], t[i]) < 200) i++;
+        while (j > i && metres(t.at(-1), t[j]) < 200) j--;
+        t = t.slice(i, j + 1);
+      }
+      t = t.filter(p => !zones.some(z => metres(z, p) < 400));
+    }
+    return { ...a, track: t && t.length > 2 ? thin(t, race ? 900 : 260) : null };
+  });
+}
