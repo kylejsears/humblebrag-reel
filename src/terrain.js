@@ -140,6 +140,8 @@ export async function buildTerrain(fr, theme) {
 
   // Paint.
   const C = Object.fromEntries(['low', 'mid', 'high', 'snow', 'sun', 'sea'].map(n => [n, rgb(theme[n])]));
+  const line2 = theme.light ? C.low.map(v => v * .55) : C.snow; // contour lines
+  const shade = C.low.map((v, c) => lerp(v, rgb(theme.settled)[c], .6)); // shadows on light themes
   const step = [5, 10, 20, 25, 50, 100, 200, 250].find(s => relief / s < 16) ?? 500;
   const px = new Uint8Array(TEX * TEX * 4);
   const bil = (A, x, y) => {
@@ -151,7 +153,7 @@ export async function buildTerrain(fr, theme) {
     const x = i / (TEX - 1) * (N - 1), y = j / (TEX - 1) * (N - 1), h = bil(H, x, y), wet = bil(sea, x, y);
     const xa = Math.max(0, x - e), xb = Math.min(N - 1, x + e), ya = Math.max(0, y - e), yb = Math.min(N - 1, y + e);
     const dx = (bil(Z, xb, y) - bil(Z, xa, y)) / ((xb - xa) * cell), dy = (bil(Z, x, yb) - bil(Z, x, ya)) / ((yb - ya) * cell);
-    const inv = 1 / Math.hypot(dx, dy, 1), sun = clamp((-dx * -.68 + -dy * -.5 + .54) * inv) * lerp(.25, 1, bil(lit, x, y));
+    const inv = 1 / Math.hypot(dx, dy, 1), slope = clamp((-dx * -.68 + -dy * -.5 + .54) * inv), sun = slope * lerp(.25, 1, bil(lit, x, y));
     const f = clamp((h - lo) / relief), up = f < .5 ? [C.low, C.mid, f * 2] : f < .85 ? [C.mid, C.high, (f - .5) / .35] : [C.high, C.snow, (f - .85) / .15];
     const grad = Math.hypot(dx, dy) / k * (SIZE / TEX); // metres of height per painted pixel
     const line = (s, w) => { const m = Math.abs(((h / s) % 1 + 1.5) % 1 - .5) * s; return clamp(w - m / Math.max(grad, s * .01)); };
@@ -159,8 +161,9 @@ export async function buildTerrain(fr, theme) {
     const p = (j * TEX + i) * 4;
     for (let c = 0; c < 3; c++) {
       let q = lerp(up[0][c], up[1][c], up[2]);
-      q = q * (.4 + 1.25 * sun) + C.sun[c] * .26 * sun * sun;
-      q = lerp(q, C.snow[c], contour);
+      // Pale land is shaded with the theme's own colour, not grey, like a printed relief map.
+      if (theme.light) q = lerp(shade[c] * (.82 + .3 * slope), lerp(q, 255, .35 * sun * sun), clamp(.12 + 1.05 * sun)); else q = q * (.4 + 1.25 * sun) + C.sun[c] * .26 * sun * sun;
+      q = lerp(q, line2[c], contour);
       px[p + c] = clamp(lerp(q, C.sea[c] + 10, smooth(.35, .65, wet)), 0, 255);
     }
     px[p + 3] = 255;
@@ -178,11 +181,11 @@ export async function buildTerrain(fr, theme) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); geo.setIndex(new THREE.BufferAttribute(idx, 1));
   const mat = new THREE.ShaderMaterial({
     transparent: true, side: THREE.DoubleSide,
-    uniforms: { map: { value: tex }, haze: { value: new THREE.Color(theme.sky[1]) }, far: { value: 22 }, dim: { value: 1 } },
+    uniforms: { map: { value: tex }, haze: { value: new THREE.Color(theme.sky[1]) }, far: { value: 22 }, dim: { value: 1 }, light: { value: theme.light ? 1 : 0 } },
     vertexShader: 'varying vec2 vUv; varying float vD; void main(){ vUv=uv; vec4 m=modelViewMatrix*vec4(position,1.); vD=-m.z; gl_Position=projectionMatrix*m; }',
-    fragmentShader: `uniform sampler2D map; uniform vec3 haze; uniform float far, dim; varying vec2 vUv; varying float vD;
+    fragmentShader: `uniform sampler2D map; uniform vec3 haze; uniform float far, dim, light; varying vec2 vUv; varying float vD;
       void main(){ vec2 e=abs(vUv-.5)*2.; float r=length(pow(e,vec2(3.))); float a=1.-smoothstep(.62,.99,pow(r,1./3.));
-        vec3 c=texture2D(map,vUv).rgb*dim; c=mix(c,haze,smoothstep(far*.45,far*1.25,vD)*.75); gl_FragColor=vec4(c*a,a); }`,
+        vec3 c=texture2D(map,vUv).rgb; c*=light>.5?mix(1.,min(dim,1.),.7):dim; c=mix(c,haze,smoothstep(far*.45,far*1.25,vD)*.75); gl_FragColor=vec4(c*a,a); }`,
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   });
   const toModel = (lon, lat) => {

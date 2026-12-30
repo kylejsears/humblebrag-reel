@@ -8,7 +8,7 @@ ChatGPT, Claude, Gemini and similar assistants can walk you through this. Copy a
 
 ```
 I'm using a free web page called Humblebrag that turns a Strava or Apple Health export into a video:
-https://kylejsears.github.io/humblebrag-reel/
+https://humblebrag.kylejsears.com/
 
 I'm not technical. Please give me one simple step at a time and wait for me to reply.
 

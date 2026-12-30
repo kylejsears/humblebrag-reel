@@ -169,17 +169,20 @@ export function parseNext(s) {
 
 // ---- Look ----
 const lum = h => { const [r, g, b] = [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255); return .3 * r + .59 * g + .11 * b; };
-$('themes').replaceChildren(...Object.entries(THEMES).map(([k, t], i) => {
+const swatch = ([k, t]) => {
   const l = el('label'), stops = t.dawn.map((c, j) => `<stop offset="${j / (t.dawn.length - 1)}" stop-color="${c}"/>`).join('');
-  l.innerHTML = `<input type="radio" name="theme" value="${k}"${i ? '' : ' checked'}><svg viewBox="0 0 88 56" aria-hidden="true"><defs><linearGradient id="sky-${k}" x2="0" y2="1">${stops}</linearGradient></defs>
+  l.innerHTML = `<input type="radio" name="theme" value="${k}"${t === THEMES.alpenglow ? ' checked' : ''}><svg viewBox="0 0 88 56" aria-hidden="true"><defs><linearGradient id="sky-${k}" x2="0" y2="1">${stops}</linearGradient></defs>
     <path fill="url(#sky-${k})" d="M0 0h88v56H0z"/><path fill="${t.mid}" d="M0 40 14 28l8 6 16-18 12 14 8-6 14 14 16-8v26H0z"/><path fill="${t.snow}" d="m38 16-8 9 5-1 3 3 4-3 5 2z"/><path fill="${t.low}" d="M0 48l20-8 18 9 24-10 26 8v9H0z"/>
     <path fill="none" stroke="${t.fresh}" stroke-width="2" d="M6 52c14-8 24 2 36-4"/><path fill="none" stroke="${t.race}" stroke-width="2" d="M48 48c12-7 20 2 34-3"/></svg>`;
   l.append(t.label); return l;
-}));
+};
+$('themes').replaceChildren(...[['Dark', false], ['Light', true]].map(([name, light]) => el('div', {},
+  el('p', { className: 'note', textContent: name }), el('div', { className: 'swatches' }, ...Object.entries(THEMES).filter(([, t]) => !!t.light === light).map(swatch)))));
 function paintPage() {
-  const t = THEMES[$('edit').elements.theme.value], css = document.documentElement.style;
+  const t = THEMES[$('edit').elements.theme.value], css = document.documentElement.style, on = h => lum(h) > .6 ? '#15181b' : '#fff';
   for (const k of ['ink', 'paper', 'fresh', 'race']) css.setProperty(`--${k}`, t[k]);
-  css.setProperty('--on-race', lum(t.race) > .6 ? '#15181b' : '#fff');
+  css.setProperty('--on-race', on(t.race)); css.setProperty('--on-fresh', on(t.fresh)); css.setProperty('--hole', t.light ? t.paper : t.ink);
+  css.colorScheme = t.light ? 'light' : 'dark'; document.documentElement.classList.toggle('light', !!t.light);
 }
 if (!/^en-US|^en$/.test(navigator.language)) $('edit').elements.units.value = 'km';
 
@@ -214,7 +217,7 @@ async function build({ at = S.t, play = S.playing, race = null, quiet = false } 
     building = false; busy(''); $('save').disabled = !S.film; if (quiet) { console.warn(e); $('playSample').hidden = !!S.film; } else fail(e); return;
   }
   building = false; busy(''); const old = S.film; S.film = film; S.cfg = cfg; live();
-  S.t = (race && raceTime(race)) ?? at; film.draw(S.t); $('film').replaceWith(canvas); old?.dispose();
+  S.t = (race && raceTime(race)) ?? at; film.draw(S.t); $('film').replaceWith(canvas); old?.dispose(); canvas.parentNode.classList.add('ready');
   drawRidge($('ridge'), film.timeline); $('playSample').hidden = true; $('flat').hidden = !film.flat;
   $('play').disabled = $('scrub').disabled = $('save').disabled = false; show(); if (play && race == null) start();
 }

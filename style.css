@@ -4,9 +4,9 @@
 @font-face { font-family: Barlow; font-weight: 400; src: url(fonts/barlow-latin-400-normal.woff2) format("woff2"); }
 @font-face { font-family: Barlow; font-weight: 600; src: url(fonts/barlow-latin-600-normal.woff2) format("woff2"); }
 
-/* These five colours come from the film's theme. main.js swaps them when the theme changes. */
+/* These colours come from the film's theme. main.js swaps them when the theme changes. */
 :root {
-  --ink: #0a1218; --paper: #f4eee1; --fresh: #ffd84d; --race: #ff3d68; --on-race: #fff;
+  --ink: #0a1218; --paper: #f4eee1; --fresh: #ffd84d; --race: #ff3d68; --on-race: #fff; --on-fresh: #15181b; --hole: #0a1218;
   --card: color-mix(in srgb, var(--paper) 6%, var(--ink)); --raised: color-mix(in srgb, var(--paper) 12%, var(--ink));
   --line: color-mix(in srgb, var(--paper) 12%, transparent); --soft: color-mix(in srgb, var(--paper) 70%, var(--ink));
   --cond: "Barlow Condensed", "Arial Narrow", sans-serif; --ease: cubic-bezier(.22, 1, .36, 1);
@@ -42,6 +42,7 @@ footer .between { margin-bottom: 16px; }
 
 /* Film */
 .frame { position: relative; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; background: #0a1218 url(assets/sample-poster.jpg) center / cover; }
+.frame.ready { background: none; }
 .frame canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
 .frame.busy canvas { opacity: .35; }
 #status { position: absolute; inset: auto 0 0; padding: 96px 24px 32px; background: linear-gradient(transparent, var(--ink) 60%); }
@@ -76,7 +77,7 @@ button:active, .main:active { transform: scale(.98); }
 #playSample:active { transform: translateX(-50%) scale(.98); }
 .quiet, .icon, #playSample { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); }
 .quiet:hover, .icon:hover:enabled, #playSample:hover { background: var(--raised); }
-.main, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 8px; background: var(--fresh); color: #15181b; font-size: 18px; text-decoration: none; }
+.main, .button { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 24px; border: 0; border-radius: 8px; background: var(--fresh); color: var(--on-fresh); font-size: 18px; text-decoration: none; }
 .main:hover, #drop:hover .button { background: color-mix(in srgb, var(--fresh) 86%, #fff); }
 .text { padding: 4px 0; border: 0; background: none; text-decoration: underline; text-decoration-color: var(--soft); text-underline-offset: 4px; }
 .text:hover { text-decoration-color: var(--fresh); }
@@ -130,9 +131,11 @@ legend { font-size: 20px; line-height: 24px; margin-bottom: 12px; }
 .year:has(select:focus-visible) { outline: 2px solid var(--fresh); outline-offset: 3px; }
 .year:has(select:disabled) svg { display: none; }
 .look { display: flex; flex-wrap: wrap; gap: 24px 40px; }
-.swatches { display: flex; gap: 12px; }
+.themes { display: grid; gap: 16px; }
+.themes .note { margin-bottom: 8px; }
+.swatches { display: grid; grid-template-columns: repeat(4, 88px); gap: 12px; }
 .swatches label { display: grid; gap: 4px; cursor: pointer; font-size: 14px; line-height: 20px; color: var(--soft); }
-.swatches svg { display: block; width: 88px; height: 56px; border-radius: 8px; }
+.swatches svg { display: block; width: 100%; height: auto; border-radius: 8px; }
 .swatches input:checked + svg { box-shadow: 0 0 0 2px var(--ink), 0 0 0 4px var(--paper); }
 .swatches label:has(:checked), .swatches label:hover { color: var(--paper); }
 
@@ -143,8 +146,9 @@ legend { font-size: 20px; line-height: 24px; margin-bottom: 12px; }
 .sheet { position: relative; width: 100%; border-radius: 8px; overflow: hidden; background: #f7f3ea; color: #15181b; text-align: center; padding-bottom: 12px; transform: rotate(-1deg); transition: transform .2s var(--ease); }
 .bib:nth-child(even) .sheet { transform: rotate(.8deg); }
 .bib:focus-within .sheet { transform: none; }
-.sheet::after { content: ""; position: absolute; inset: 0; pointer-events: none; --hole: var(--ink) 4px, transparent 4.5px;
-  background: radial-gradient(circle at 14px 14px, var(--hole)), radial-gradient(circle at calc(100% - 14px) 14px, var(--hole)), radial-gradient(circle at 14px calc(100% - 14px), var(--hole)), radial-gradient(circle at calc(100% - 14px) calc(100% - 14px), var(--hole)); }
+.sheet::after { content: ""; position: absolute; inset: 0; pointer-events: none; --dot: var(--hole) 4px, transparent 4.5px;
+  background: radial-gradient(circle at 14px 14px, var(--dot)), radial-gradient(circle at calc(100% - 14px) 14px, var(--dot)), radial-gradient(circle at 14px calc(100% - 14px), var(--dot)), radial-gradient(circle at calc(100% - 14px) calc(100% - 14px), var(--dot)); }
+.light .sheet { background: #fffdf8; box-shadow: 0 1px 2px rgb(0 0 0 / .08), 0 8px 24px rgb(0 0 0 / .1); }
 .sheet input { display: block; width: calc(100% - 56px); margin: 0 auto; padding: 0; border: 0; border-radius: 4px; background: none; color: inherit; text-align: center; font: 700 24px/28px var(--cond); }
 .sheet input:hover { background: rgb(21 24 27 / .07); }
 .sheet input:focus { outline: 2px solid #15181b; outline-offset: 0; }
@@ -184,6 +188,7 @@ select, .plan input { font: 400 16px/24px Barlow, sans-serif; min-height: 44px; 
 @media (max-width: 860px) {
   .app { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 20px; }
   .panel { padding-top: 24px; min-height: 0; }
+  .swatches { grid-template-columns: repeat(4, 1fr); }
   /* On the landing page the film comes after the actions, then the how-to, then the footer. */
   [data-view=landing] .app { display: flex; flex-direction: column; gap: 20px; padding-top: 24px; }
   [data-view=landing] :is(.panel, #landing) { display: contents; }

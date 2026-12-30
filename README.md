@@ -2,7 +2,7 @@
 
 **Upload your Strava or Apple Health export. Get a 30-second highlight reel your group chat didn't ask for.**
 
-### [▶ Open Humblebrag](https://kylejsears.github.io/humblebrag-reel/)
+### [▶ Open Humblebrag](https://humblebrag.kylejsears.com/)
 
 That link is it. It's a web page. No install, no account, free and open source.
 
@@ -18,7 +18,7 @@ That link is it. It's a web page. No install, no account, free and open source.
 
 *From Apple Health (best with an Apple Watch):* on your iPhone, open **Health**, tap your picture, scroll down and tap **Export All Health Data**. Send the file to your computer. Garmin and some other watches don't pass their maps to Apple Health, so for those use Strava.
 
-**2. Open [Humblebrag](https://kylejsears.github.io/humblebrag-reel/)** and drop in the file. For the best experience, use a computer.
+**2. Open [Humblebrag](https://humblebrag.kylejsears.com/)** and drop in the file. For the best experience, use a computer.
 
 **3. Watch it, then fix it up.** Your film is built straight away, and you edit beside it. Type your official times and placings on the race bibs, leave out any race you'd rather forget, pick the colours, and add next year's races if you have any planned.
 

@@ -1,6 +1,6 @@
 # Instructions for AI assistants
 
-Humblebrag is a static web page that turns a Strava bulk export or an Apple Health export into a 30-second 1080x1920 MP4. Live at https://kylejsears.github.io/humblebrag-reel/
+Humblebrag is a static web page that turns a Strava bulk export or an Apple Health export into a 30-second 1080x1920 MP4. Live at https://humblebrag.kylejsears.com/
 
 ## Who you're probably helping
 
@@ -16,7 +16,7 @@ Someone who has never used GitHub or a terminal. So:
 
 1. **No server, no uploads, no analytics.** Activity data must never leave the browser. The only network requests are for elevation tiles.
 2. **"Hide where I live" stays on by default.** Don't weaken `prepareTracks()` in `src/strava.js`.
-3. **No build step.** `index.html` loads `src/*.js` directly as ES modules, and GitHub Pages serves the folder as it is. Use relative paths. No CDN links: libraries live in `vendor/`.
+3. **No build step.** `index.html` loads `src/*.js` directly as ES modules, and the host (Cloudflare, or GitHub Pages for copies) serves the folder as it is. Use relative paths. No CDN links: libraries live in `vendor/`.
 4. **`draw(t)` must depend only on `t`** and the film's inputs. No `Date.now()` or `Math.random()` while drawing. The preview and saved video rely on this.
 5. Never commit Strava exports, GPX/FIT/TCX files or finished videos.
 6. Don't copy Strava's logo, name styling or orange, or another creator's design.
@@ -68,7 +68,7 @@ Someone who has never used GitHub or a terminal. So:
 
 ## Common requests
 
-- **New colours:** copy a block in `src/themes.js`, rename it, edit the hex values (six digits, always). It appears in the menu by itself.
+- **New colours:** copy a block in `src/themes.js`, rename it, edit the hex values (six digits, always). It appears in the menu by itself. For a light theme add `light: true`: `ink` is then the pale background, `paper` the dark text, and routes are drawn as solid ink instead of glowing. `node --test` checks that the text is readable.
 - **Different wording:** search `src/film.js` for the words.
 - **Race not detected:** `RACE_WORDS` and `NOT_RACE` in `src/strava.js`. Users can also add any activity by hand.
 - **Timing:** `FILM` and `raceLen` in `src/timeline.js`.

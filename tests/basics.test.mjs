@@ -6,6 +6,7 @@ import { buildTimeline, totalsAt, FILM } from '../src/timeline.js';
 import { sampleData } from '../src/sample.js';
 import { metres } from '../src/geo.js';
 import { ridgeHeights } from '../src/ridge.js';
+import { THEMES } from '../src/themes.js';
 
 const sample = () => sampleData(2026).acts;
 const raceIds = a => new Set(a.filter(x => x.race).map(x => x.id));
@@ -53,4 +54,15 @@ test('The playback ridge covers the year and is flat before and after it', () =>
   assert.ok(Math.max(...h) > .9); assert.ok(h.every(v => v >= 0 && v <= 1));
   assert.ok(at(1) < .02); assert.ok(at(28) < .02); assert.ok(at(12) > 0);
   assert.ok(ridgeHeights(buildTimeline([], new Set())).every(v => v === 0));
+});
+
+test('Every theme is complete and its words are readable', () => {
+  const lum = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16) / 255).map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4).reduce((s, v, i) => s + v * [.2126, .7152, .0722][i], 0);
+  const contrast = (a, b) => { const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p); return (x + .05) / (y + .05); };
+  for (const [key, t] of Object.entries(THEMES)) {
+    for (const k of ['ink', 'paper', 'low', 'mid', 'high', 'snow', 'sun', 'sea', 'fresh', 'settled', 'race']) assert.match(t[k] ?? '', /^#[0-9a-f]{6}$/i, `${key}.${k}`);
+    assert.equal(t.sky.length, 3); assert.equal(t.dawn.length, 4); for (const c of [...t.sky, ...t.dawn]) assert.match(c, /^#[0-9a-f]{6}$/i, key);
+    assert.ok(contrast(t.paper, t.ink) >= 7, `${key}: paper on ink`); assert.ok(contrast(t.fresh, t.ink) >= 4.5, `${key}: fresh on ink`);
+    assert.equal(lum(t.ink) > lum(t.paper), !!t.light, `${key}: light should be set only when ink is paler than paper`);
+  }
 });

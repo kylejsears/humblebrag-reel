@@ -132,10 +132,10 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
     const k = clamp((t - b.slam) / .22), out = smooth(b.t1 - .18, b.t1, t); if (k <= 0) return;
     const e = s.races[b.race.id] ?? {}, w = 820, h = 452, sc = lerp(2.3, 1, k * k * (3 - 2 * k)) * (1 + .03 * Math.sin(clamp((t - b.slam - .22) / .3) * Math.PI));
     ctx.save(); ctx.globalAlpha = clamp(k * 1.6); ctx.translate(L + w / 2 + 14, 1318 + out * 900); ctx.rotate(lerp(-.16, -.035, k)); ctx.scale(sc, sc);
-    ctx.shadowColor = 'rgba(0,0,0,.55)'; ctx.shadowBlur = 60; ctx.shadowOffsetY = 26; ctx.fillStyle = '#f7f3ea';
+    ctx.shadowColor = T.light ? 'rgba(0,0,0,.32)' : 'rgba(0,0,0,.55)'; ctx.shadowBlur = 60; ctx.shadowOffsetY = 26; ctx.fillStyle = T.light ? '#fffdf8' : '#f7f3ea';
     ctx.beginPath(); ctx.roundRect(-w / 2, -h / 2, w, h, 14); ctx.fill(); ctx.shadowColor = 'transparent';
     ctx.save(); ctx.clip(); ctx.fillStyle = T.race; ctx.fillRect(-w / 2, -h / 2, w, 122); ctx.restore();
-    ctx.fillStyle = T.ink; for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.beginPath(); ctx.arc(x * (w / 2 - 30), y * (h / 2 - 30), 10, 0, 7); ctx.fill(); }
+    ctx.fillStyle = T.light ? T.paper : T.ink; for (const [x, y] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) { ctx.beginPath(); ctx.arc(x * (w / 2 - 30), y * (h / 2 - 30), 10, 0, 7); ctx.fill(); }
     const dark = '#15181b', onRace = lum(T.race) > .6 ? dark : '#fff';
     text((e.name || b.race.name).toUpperCase(), 0, -h / 2 + 86, 74, { align: 'center', color: onRace, max: w - 150 });
     text(e.result || hms(b.race.elapsed), 0, e.place ? 78 : 98, e.place ? 206 : 236, { w: 800, align: 'center', color: dark, max: w - 110 });
@@ -199,7 +199,7 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
         if (set) terrainShot(set, t, { az: -.7 + i * .8 + u * .5, pitch: lerp(.95, .62, easeOut(u * 1.6)), d: lerp(36, 22, easeOut(u * 1.8)), up: 330, dim: own ? 1.25 : .5 });
         else globeShot(t, .25, 40 - t * 6);
         ctx.restore(); scrim(1000, 1700, .7); header(1);
-        if (hit > 0) { ctx.globalAlpha = Math.exp(-hit * 16) * .5; ctx.fillStyle = T.paper; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+        if (hit > 0) { ctx.globalAlpha = Math.exp(-hit * 16) * .5; ctx.fillStyle = T.light ? '#ffffff' : T.paper; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
         bib(b, t);
       } else {
         if (set) terrainShot(set, t, { az: -.35 + (t - 3) * .055, pitch: lerp(.98, .8, easeOut(u)), d: lerp(22.5, 20, easeOut(u)), dim: 1.3, labels: smooth(.15, .4, t - b.t0) });

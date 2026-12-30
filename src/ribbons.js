@@ -14,13 +14,16 @@ void main(){
   gl_Position=P; vT=mix(info.x,info.y,position.x); vSide=position.y; vRace=info.z;
 }`;
 const frag = `
-uniform float now, glow, heat, alpha, quiet; uniform vec3 fresh, settled, race; varying float vT, vSide, vRace;
+uniform float now, glow, heat, alpha, quiet, light; uniform vec3 fresh, settled, race; varying float vT, vSide, vRace;
 void main(){
   if(vT>now) discard; float age=now-vT;
   float hot=max(exp(-age*2.6),heat); vec3 c=mix(settled,fresh,clamp(hot*1.5,0.,1.)); c=mix(c,race,vRace);
-  c=mix(c,vec3(1.),exp(-age*16.)*.85);
+  c=mix(c,vec3(1.),exp(-age*16.)*.85*(1.-light));
   float s=abs(vSide), al=glow>.5?pow(1.-s,2.2)*(.10+.42*max(hot,vRace*.7)):(1.-smoothstep(.55,1.,s))*mix(.5,1.,max(clamp(hot*2.,0.,1.),vRace));
-  al*=alpha*mix(1.,mix(quiet,1.,clamp(hot,0.,1.)),1.-vRace); gl_FragColor=vec4(c*al, glow>.5?al*.25:al);
+  al*=alpha*mix(1.,mix(quiet,1.,clamp(hot,0.,1.)),1.-vRace); 
+  // Light can't glow on a pale page, so there the wide layer is a white edge, as on a printed map.
+  if(light>.5&&glow>.5){ gl_FragColor=vec4(vec3(1.),1.)*min(al*1.3,.7); return; }
+  gl_FragColor=vec4(c*al, glow>.5?al*.25:al);
 }`;
 
 /** items: [{track, t0, t1, race}] */
@@ -45,18 +48,18 @@ export function buildRibbons(items, terrain, theme) {
   geo.instanceCount = A.length / 3;
   // Busy years get finer, fainter lines so the mountains stay visible.
   const thinner = clamp(Math.sqrt(45 / items.length), .42, 1);
-  const shared = { quiet: { value: thinner }, now: { value: 0 }, heat: { value: 0 }, res: { value: new THREE.Vector2(1080, 1920) }, fresh: { value: new THREE.Color(theme.fresh) }, settled: { value: new THREE.Color(theme.settled) }, race: { value: new THREE.Color(theme.race) } };
+  const shared = { light: { value: theme.light ? 1 : 0 }, quiet: { value: thinner }, now: { value: 0 }, heat: { value: 0 }, res: { value: new THREE.Vector2(1080, 1920) }, fresh: { value: new THREE.Color(theme.fresh) }, settled: { value: new THREE.Color(theme.settled) }, race: { value: new THREE.Color(theme.race) } };
   const group = new THREE.Group();
   const layer = (width, glow, alpha, depthTest, order) => {
     const m = new THREE.Mesh(geo, new THREE.ShaderMaterial({
       vertexShader: vert, fragmentShader: frag, transparent: true, depthWrite: false, depthTest, side: THREE.DoubleSide,
       uniforms: { ...shared, width: { value: width * (items.length > 1 ? .45 + .55 * thinner : 1.25) }, cap: { value: glow ? 0 : .35 }, glow: { value: glow }, alpha: { value: alpha } },
-      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: glow ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor,
+      blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: glow && !theme.light ? THREE.OneFactor : THREE.OneMinusSrcAlphaFactor,
     }));
     m.userData.alpha = alpha; m.frustumCulled = false; m.renderOrder = order; group.add(m);
   };
-  layer(26, 1, 1, true, 1);
+  layer(theme.light ? 14 : 26, 1, 1, true, 1);
   layer(3.4, 0, .16, false, 2); // faint: parts of the route hidden behind a mountain
-  layer(3.8, 0, 1, true, 3);
+  layer(theme.light ? 4.8 : 3.8, 0, 1, true, 3);
   return { group, uniforms: shared };
 }
