@@ -1,35 +1,35 @@
 # Humblebrag
 
-**Feed it your Strava or Apple Health export. Get a 30-second highlight reel your group chat didn't ask for.**
+**Upload your Strava or Apple Health export. Get a 30-second highlight reel your group chat didn't ask for.**
 
 ### [▶ Open Humblebrag](https://kylejsears.github.io/humblebrag-reel/)
 
-That link is the whole thing. It's a web page. There's nothing to install, no account to make, and it's free.
+That link is it. It's a web page. No install, no account, free and open source.
 
-![Four moments from the film: the globe, a race card, the year's totals, and next year rising behind a ridge](docs/preview.jpg)
+![Four beats from the film: the globe, a race card, the year's totals, and next year rising behind a ridge](docs/preview.jpg)
 
 ## Make your film
 
-**1. Get your data.** Use Strava or Apple Health, whichever you have.
+**1. Get your data.** Export from Strava or Apple Health, whichever you have.
 
-*From Strava:* In a web browser (not the Strava app), sign in at [strava.com/account](https://www.strava.com/account). Under "Download or Delete Your Account", choose **Get Started**, then **Request download**. You are not deleting anything. Strava emails you a link, which can take a few hours.
+*From Strava:* In a web browser (not the app), sign in at [strava.com/account](https://www.strava.com/account). Under "Download or Delete Your Account", choose **Get Started**, then **Request download**. You are not deleting anything. Strava emails you a link, which can take a few hours.
 
 > **December 2026:** some people's Strava download links are failing with an "AWS Access Key" error. That's a problem at Strava's end. Try again later, or use Apple Health.
 
 *From Apple Health (best with an Apple Watch):* on your iPhone, open **Health**, tap your picture, scroll down and tap **Export All Health Data**. Send the file to your computer. Garmin and some other watches don't pass their maps to Apple Health, so for those use Strava.
 
-**2. Open [Humblebrag](https://kylejsears.github.io/humblebrag-reel/)** and drop in the file. A computer works best.
+**2. Open [Humblebrag](https://kylejsears.github.io/humblebrag-reel/)** and drop in the file. For the best experience, use a computer.
 
 **3. Watch it, then fix it up.** Your film is built straight away, and you edit beside it. Type your official times and placings on the race bibs, leave out any race you'd rather forget, pick the colours, and add next year's races if you have any planned.
 
-**4. Choose "Save video".** Post it anywhere that takes vertical video, and add music there.
+**4. Choose "Save video".** Post it anywhere that takes vertical video, and add audio there. Share this tool with your friends so they can be as cool as you are.
 
 No file yet? Choose **Try it with a made-up athlete** on the page.
 
 ## Is my data safe?
 
 - Your activities are read on your own device. They are never uploaded, and nobody running this project can see them.
-- An Apple Health export holds your full medical history, not just workouts. The page skips past everything except workouts. Don't send that file to anyone, including an AI assistant.
+- An Apple Health export holds your full medical history, not just workouts. The page skips past everything except workouts. Don't send that file to anyone, including an AI assistant, your private health data is in it.
 - **Hide where I live** is on by default. It leaves a blank circle around places you often start or finish, and trims both ends of every route.
 - **Featured races keep their full ends.** If a race starts at your door, don't feature it.
 - To draw the mountains, the page downloads public elevation maps from Amazon's servers. Amazon can see which general areas were requested, but not your routes.
