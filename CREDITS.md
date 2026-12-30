@@ -4,8 +4,6 @@
 
 **Coastlines and towns:** [Natural Earth](https://www.naturalearthdata.com/), public domain. Coastlines packaged by [world-atlas](https://github.com/topojson/world-atlas) (ISC).
 
-**Pictures in the README:** terrain from ALOS World 3D 30 m (AW3D30), © JAXA, packaged by [MapLibre](https://github.com/maplibre/demotiles).
-
 **Fonts:** Barlow and Barlow Condensed by Jeremy Tribby, [SIL Open Font License](fonts/OFL.txt).
 
 **Code libraries, in `vendor/` with their licences:** [three.js](https://threejs.org) (MIT), [Mediabunny](https://mediabunny.dev) (MPL-2.0, unmodified), [fflate](https://github.com/101arrowz/fflate) (MIT).

@@ -2,12 +2,16 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseCsv, readActivities, prepareTracks, looksLikeRace } from '../src/strava.js';
 import { readGpx, readTcx } from '../src/tracks.js';
-import { buildTimeline, totalsAt, FILM } from '../src/timeline.js';
+import { buildTimeline, totalsAt } from '../src/timeline.js';
+import { TIMES, LENGTHS, FOCUS, recipe, factsOf, check } from '../src/rules.js';
+import { dayStats, longestHop, peakFor } from '../src/spotlight.js';
 import { sampleData } from '../src/sample.js';
 import { metres } from '../src/geo.js';
 import { ridgeHeights } from '../src/ridge.js';
+import { nameFor } from '../src/places.js';
 import { THEMES } from '../src/themes.js';
 
+const FILM = TIMES[30];
 const sample = () => sampleData(2026).acts;
 const raceIds = a => new Set(a.filter(x => x.race).map(x => x.id));
 
@@ -65,4 +69,69 @@ test('Every theme is complete and its words are readable', () => {
     assert.ok(contrast(t.paper, t.ink) >= 7, `${key}: paper on ink`); assert.ok(contrast(t.fresh, t.ink) >= 4.5, `${key}: fresh on ink`);
     assert.equal(lum(t.ink) > lum(t.paper), !!t.light, `${key}: light should be set only when ink is paler than paper`);
   }
+});
+
+const cuts = (beats, FILM = TIMES[30]) => { let t = FILM.intro; for (const b of beats) { assert.ok(Math.abs(b.t0 - t) < 1e-6); assert.ok(b.t1 - b.t0 >= .99); assert.equal(b.t1 * 2 % 1, 0); t = b.t1; } assert.equal(t, FILM.finale); };
+const loop = ([x, y]) => [[x, y], [x + .02, y + .01], [x + .01, y + .03]];
+
+test('travel: each trip gets a flight, then its own shot, and the map closes the year', () => {
+  const a = sample(), tl = buildTimeline(a, raceIds(a)), fly = tl.beats.filter(b => b.kind === 'arrive'); cuts(tl.beats);
+  assert.deepEqual(fly.map(b => b.place.name), ['Cape Town', 'Boulder', 'Funchal']);
+  for (const b of fly) assert.equal(tl.beats[tl.beats.indexOf(b) + 1].place, b.place);
+  assert.equal(tl.beats.at(-1).kind, 'map');
+  assert.ok(tl.acts.every((x, i) => !i || x.t0 >= tl.acts[i - 1].t0 - 1e-9), 'activities appear in date order');
+});
+test('travel: a place left out is never drawn or named, but still counts', () => {
+  const a = sample(), tl = buildTimeline(a, raceIds(a), new Set(['Boulder'])); cuts(tl.beats);
+  assert.ok(!tl.places.some(p => p.name === 'Boulder')); assert.equal(totalsAt(tl.acts, FILM.finale).n, a.length);
+});
+test('travel: a year at home has no flights and no map', () => {
+  const a = sample().filter(x => !x.track || metres(x.track[0], [11.395, 47.262]) < 1e5), tl = buildTimeline(a, raceIds(a));
+  assert.ok(tl.beats.every(b => b.kind === 'build' || b.kind === 'race')); assert.equal(tl.away.length, 0);
+});
+test('travel: any mix of trips and races still fills the film exactly', () => {
+  let seed = 7; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+  for (let run = 0; run < 400; run++) {
+    const spots = Array.from({ length: Math.floor(r() * 9) }, () => [r() * 340 - 170, r() * 130 - 60]), days = 3 + Math.floor(r() * 200), acts = []; let at = [11.4, 47.3], left = 0;
+    for (let d = 0; d < days; d++) {
+      if (left-- <= 0) { at = spots.length && r() < .15 ? spots[Math.floor(r() * spots.length)] : [11.4, 47.3]; left = r() * 6; }
+      acts.push({ id: String(d), date: new Date(2026, 0, 1 + d), dist: 1000, moving: 600, gain: 10, track: r() < .15 ? null : loop(at) });
+    }
+    const ids = new Set(Array.from({ length: Math.floor(r() * 7) }, () => String(Math.floor(r() * days)))), tl = buildTimeline(acts, ids);
+    cuts(tl.beats); assert.equal(tl.beats.filter(b => b.kind === 'race').length, ids.size); assert.equal(totalsAt(tl.acts, FILM.finale).n, days);
+  }
+});
+test('places are named after a town people know', () => {
+  assert.equal(nameFor([18.42, -33.97]), 'Cape Town'); assert.equal(nameFor([-105.31, 39.99]), 'Boulder'); assert.equal(nameFor([-140, -45]), 'Off the map');
+});
+
+test('every length and emphasis, with any year, fills the film exactly and keeps to its rules', () => {
+  let seed = 11; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647, keys = Object.keys(FOCUS);
+  const mixes = LENGTHS.flatMap(n => Array.from({ length: 64 }, (_, m) => keys.filter((_, i) => m >> i & 1)).filter(f => f.length <= recipe(n).maxFocus).map(f => [n, f]));
+  for (const [length, focus] of mixes) for (let run = 0; run < 4; run++) {
+    const rule = recipe(length, focus), spots = Array.from({ length: Math.floor(r() * 14) }, () => [r() * 340 - 170, r() * 130 - 60]), count = Math.max(1, TIMES[length].need) + Math.floor(r() * 250), acts = []; let at = [11.4, 47.3], left = 0;
+    for (let d = 0; d < count; d++) {
+      if (left-- <= 0) { at = spots.length && r() < .2 ? spots[Math.floor(r() * spots.length)] : [11.4, 47.3]; left = r() * 5; }
+      acts.push({ id: String(d), date: new Date(2026, 0, 1 + d), dist: 1000, moving: 600, gain: 10, track: r() < .15 ? null : loop(at) });
+    }
+    const ids = new Set(Array.from({ length: Math.floor(r() * (rule.maxRaces + 1)) }, () => String(Math.floor(r() * count)))), tl = buildTimeline(acts, ids, new Set(), { length, focus }), n = k => tl.beats.filter(b => b.kind === k).length;
+    cuts(tl.beats, TIMES[length]); assert.equal(n('race'), ids.size); assert.ok(n('arrive') <= rule.maxTrips); assert.equal(n('stat'), rule.stats.length); assert.equal(totalsAt(tl.acts, TIMES[length].finale).n, count);
+    assert.ok(tl.acts.every((x, i) => !i || x.t0 >= tl.acts[i - 1].t0 - 1e-9), 'date order');
+  }
+});
+test('emphasis does what it says', () => {
+  const cut = (length, focus) => { const a = sample(); return buildTimeline(a, raceIds(a), new Set(), { length, focus }).beats; }, secs = (b, k) => b.filter(x => x.kind === k).reduce((s, x) => s + x.t1 - x.t0, 0);
+  for (const n of [30, 45, 60]) { assert.ok(secs(cut(n, ['races']), 'race') > secs(cut(n, []), 'race'), `${n} races`); assert.ok(secs(cut(n, ['travel']), 'arrive') + secs(cut(n, ['travel']), 'map') > secs(cut(n, []), 'arrive') + secs(cut(n, []), 'map'), `${n} travel`); }
+});
+test('the rules refuse what a year cannot fill', () => {
+  const year = { acts: 25, races: 0, away: 0, dist: 1e5, gain: 100, moving: 40000, days: 20 }, c = check(year, 60, ['travel', 'climb', 'distance', 'time', 'days']);
+  assert.equal(c.length, 45); assert.deepEqual(c.focus, ['distance', 'time', 'days']);
+  assert.ok(c.lengths.find(l => l.value === 60).why); for (const k of ['races', 'travel', 'climb']) assert.ok(c.focuses.find(f => f.key === k).why);
+  assert.deepEqual(check(year, 20, ['time', 'distance']).focus, ['time']);
+  assert.equal(check(year, 20, ['time']).focuses.find(f => f.key === 'days').why, '', 'with one pick, choosing another swaps'); assert.equal(check(year, 99, []).length, 30);
+  const a = sample(), f = factsOf(a, 4, 3); assert.equal(f.acts, a.length); assert.ok(f.days <= f.acts);
+});
+test('comparisons are true', () => {
+  const h = longestHop(4e6); assert.ok(h.m <= 4e6); assert.equal(longestHop(1000), null); assert.equal(peakFor(20000)[0], 'Everest'); assert.equal(peakFor(5000)[0], 'Ben Nevis');
+  const on = (...d) => d.map(x => ({ date: new Date(2026, 2, x) })); assert.deepEqual(dayStats(on(1, 2, 2, 3, 7, 8)), { active: 5, streak: 3 });
 });

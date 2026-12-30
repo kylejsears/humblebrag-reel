@@ -1,6 +1,6 @@
 # Instructions for AI assistants
 
-Humblebrag is a static web page that turns a Strava bulk export or an Apple Health export into a 30-second 1080x1920 MP4. Live at https://humblebrag.kylejsears.com/
+Humblebrag is a static web page that turns a Strava bulk export or an Apple Health export into a 1080x1920 MP4, 20 to 60 seconds long. Live at https://humblebrag.kylejsears.com/
 
 ## Who you're probably helping
 
@@ -32,11 +32,14 @@ Someone who has never used GitHub or a terminal. So:
 | `src/tracks.js` | GPX, TCX and FIT readers |
 | `src/strava.js` | `activities.csv`, race detection, **privacy trimming** |
 | `src/apple.js` | Apple Health export: streams the XML, keeps workouts only, removes duplicates |
-| `src/timeline.js` | What happens when: durations, places, counters |
+| `src/timeline.js` | What happens when: durations, trips, counters |
+| `src/rules.js` | **The rulebook:** what each length and emphasis allows. The editor and film both read it |
+| `src/spotlight.js` | Pictures for the shots that show off one number |
+| `src/places.js` | Groups activities into places, names them, picks the trips worth showing |
 | `src/film.js` | Every shot and all text in the film |
 | `src/terrain.js` | Elevation tiles to 3D landscape with light, shadow, contours |
 | `src/ribbons.js` | Route lines |
-| `src/globe.js` | Opening globe |
+| `src/globe.js` | The globe: opening, flights and the map |
 | `src/themes.js` | **Colours** |
 | `src/export.js` | MP4 saving (WebCodecs through Mediabunny) |
 | `src/sample.js` | The made-up athlete |
@@ -47,23 +50,29 @@ Someone who has never used GitHub or a terminal. So:
 
 - The film sits on one side and the panel beside it changes. `body[data-view]` says which panel is showing.
 - Dropping an export builds the film at once from the detected races. There is no "make" button.
-- Words and units change instantly (`live()`), because `draw(t)` reads them each time. Year, colours, privacy and the set of races need a rebuild (`rebuildSoon()`).
+- Words and units change instantly (`live()`), because `draw(t)` reads them each time. Year, length, what to show off, colours, privacy and the set of races or places need a rebuild (`rebuildSoon()`).
 - Typing in a field moves the film to the moment that shows it. On phones the film shrinks and stays in view.
 - The page takes its colours from the chosen theme (`paintPage()`), so use the variables in `style.css`, not fixed colours.
 
 ## The film
 
+Times below are for 30 seconds. `TIMES` in `rules.js` has the others.
+
 | Seconds | Shot | In `film.js` |
 |---|---|---|
 | 0 to 3 | Globe dives to the most-used area | `globeShot` |
-| 3 to 24 | The year in date order. Each featured race interrupts with its own terrain and a race bib | `terrainShot`, `hud`, `bib` |
+| 3 to 24 | The year in date order. Each trip starts with a flight across the globe, and each featured race interrupts with its own terrain and a race bib | `arriveShot`, `terrainShot`, `hud`, `bib` |
+| before the map | One shot for each number being shown off | `statShot` |
+| 22 to 24 | Everywhere the year went, only if there was travel | `mapShot` |
 | 24 to 27 | All routes light up, with totals | the `FILM.teaser` branch |
 | 27 to 30 | Next year rises behind the ridge, with upcoming races | the last branch |
 
-- Races get 2.5 s each, or 2 s if there are five or six. The remaining time is split by number of activities.
+- `recipe(length, focus)` sets how many races and trips fit and how long each shot wants to be (`want`) and can shrink to (`min`). `buildTimeline()` adds trips while everything fits at `min`, then lengthens shots as far as there's room. `check()` corrects impossible choices and gives the reason shown in the editor.
+- To add something to show off: add it to `FOCUS` (and `STATS` if it has its own shot), then draw it in `spotlight.js` and `statShot`. Comparisons must be true: round down, never up.
 - Cuts fall on half-seconds, to match 120 BPM music.
 - Text stays between `L` and `R` and between about y=250 and y=1560. Instagram's buttons cover the rest.
-- A "place" is a cluster of activities within 45 km. The largest is home.
+- A "place" is a cluster of activities within 45 km. The largest is home. One 100 km or more from home counts as travel (`AWAY`). Trips get a flight for as long as they fit; the rest appear on the map.
+- While "Hide where I live" is on, never draw the home town's name or its labels, or an exact distance from home. `placeName()` and `farFrom()` in `film.js` handle this.
 - Hills are exaggerated 1x to 5x, depending on how flat the area is.
 
 ## Common requests
@@ -71,7 +80,7 @@ Someone who has never used GitHub or a terminal. So:
 - **New colours:** copy a block in `src/themes.js`, rename it, edit the hex values (six digits, always). It appears in the menu by itself. For a light theme add `light: true`: `ink` is then the pale background, `paper` the dark text, and routes are drawn as solid ink instead of glowing. `node --test` checks that the text is readable.
 - **Different wording:** search `src/film.js` for the words.
 - **Race not detected:** `RACE_WORDS` and `NOT_RACE` in `src/strava.js`. Users can also add any activity by hand.
-- **Timing:** `FILM` and `raceLen` in `src/timeline.js`.
+- **Timing:** `TIMES` and `recipe()` in `src/rules.js`.
 
 ## Publishing
 

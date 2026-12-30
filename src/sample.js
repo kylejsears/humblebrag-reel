@@ -17,13 +17,17 @@ export function sampleData(year) {
     const moving = km * pace * 60 || 3600;
     acts.push({ id: 's' + acts.length, date: d, name, type, dist: km * 1000, gain, moving, elapsed: moving * (race ? 1.01 : 1.1), race, marked: race, track: at ? loop(r, at, km) : null });
   };
+  const away = d => (d.getMonth() === 1 && d.getDate() > 4 && d.getDate() < 13) || (d.getMonth() === 6 && d.getDate() > 16 && d.getDate() < 26) || (d.getMonth() === 8 && d.getDate() > 3 && d.getDate() < 7);
   for (let day = 2; day < 362; day++) {
     if (r() > .56) continue;
-    const d = new Date(year, 0, day, 7), x = r(), at = [home[0] + (r() - .5) * .05, home[1] + (r() - .5) * .02];
+    const d = new Date(year, 0, day, 7); if (away(d)) continue;
+    const x = r(), at = [home[0] + (r() - .5) * .05, home[1] + (r() - .5) * .02];
     if (x < .6) add(d, 'Morning Run', 'Run', at, 6 + r() * 14, 120 + r() * 700, 5.6);
     else if (x < .8) add(d, 'Ride', 'Ride', at, 25 + r() * 45, 300 + r() * 1200, 2.4);
     else add(d, 'Strength', 'Weight Training', null, 0, 0, 0);
   }
+  // Two trips and a race abroad, so the film has somewhere to fly.
+  for (const [m, d, days, lon, lat] of [[1, 6, 6, 18.42, -33.97], [6, 18, 7, -105.31, 39.99]]) for (let i = 0; i < days; i++) add(new Date(year, m, d + i, 8), 'Trail Run', 'Run', [lon + (r() - .5) * .04, lat + (r() - .5) * .04], 9 + r() * 14, 300 + r() * 700, 6.2);
   add(new Date(year, 2, 14, 9), 'Spring Valley Half', 'Run', [11.51, 47.28], 21.1, 240, 4.6, true);
   add(new Date(year, 5, 20, 6), 'High Ridge Ultra', 'Run', [11.33, 47.38], 50, 3100, 7.4, true);
   add(new Date(year, 8, 5, 8), 'Island 30K', 'Run', [-16.95, 32.74], 30, 1650, 6.3, true);

@@ -1,6 +1,7 @@
 // The opening shot: a dark Earth, drawn from open coastline data.
 import * as THREE from '../vendor/three.min.js';
 import land from '../data/land.js';
+import towns from '../data/places.js';
 
 export function buildGlobe(theme) {
   const c = document.createElement('canvas'); c.width = 4096; c.height = 2048;
@@ -27,7 +28,18 @@ export function buildGlobe(theme) {
     fragmentShader: 'uniform vec3 rim; varying vec3 vN,vP; void main(){ float d=abs(dot(normalize(vN),normalize(vP))); float a=pow(smoothstep(0.,.55,d),2.6)*.5; gl_FragColor=vec4(rim*a,a); }',
     blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
   }));
-  const scene = new THREE.Scene(); scene.add(halo, mesh);
+  // Crisp coastlines and town lights, so a close view inland still looks like somewhere.
+  const line = [], dots = [], size = [];
+  for (const r of land) for (let i = 2; i < r.length; i += 2) if (Math.abs(r[i] - r[i - 2]) < 20) line.push(...onGlobe(r[i - 2], r[i - 1], 1.0008), ...onGlobe(r[i], r[i + 1], 1.0008));
+  for (const [, la, lo, rank] of towns) if (rank < 8) { dots.push(...onGlobe(lo, la, 1.001)); size.push(9 - rank); }
+  const coast = new THREE.LineSegments(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(line, 3)), new THREE.LineBasicMaterial({ color: theme.settled, transparent: true, opacity: .55 }));
+  const lights = new THREE.Points(new THREE.BufferGeometry().setAttribute('position', new THREE.Float32BufferAttribute(dots, 3)).setAttribute('size', new THREE.Float32BufferAttribute(size, 1)), new THREE.ShaderMaterial({
+    transparent: true, depthWrite: false, uniforms: { c: { value: new THREE.Color(theme.settled) } },
+    vertexShader: 'attribute float size; varying float a; void main(){ vec4 m=modelViewMatrix*vec4(position,1.); gl_Position=projectionMatrix*m; float z=-m.z; gl_PointSize=clamp(size*1.5/z,1.5,14.); a=clamp(size*.16/z,.0,.8); }',
+    fragmentShader: 'uniform vec3 c; varying float a; void main(){ float k=a*(1.-smoothstep(.25,.5,length(gl_PointCoord-.5))); gl_FragColor=vec4(c*k,k); }',
+    blending: THREE.CustomBlending, blendSrc: THREE.OneFactor, blendDst: THREE.OneMinusSrcAlphaFactor,
+  }));
+  const scene = new THREE.Scene(); scene.add(halo, mesh, coast, lights);
   return scene;
 }
 

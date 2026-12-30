@@ -1,12 +1,12 @@
 # Humblebrag
 
-**Upload your Strava or Apple Health export. Get a 30-second highlight reel your group chat didn't ask for.**
+**Drop in your Strava or Apple Health export. Get a highlight reel your group chat didn't ask for.**
 
 ### [▶ Open Humblebrag](https://humblebrag.kylejsears.com/)
 
 That link is it. It's a web page. No install, no account, free and open source.
 
-![Four beats from the film: the globe, a race card, the year's totals, and next year rising behind a ridge](docs/preview.jpg)
+![Four beats from the film: flying to a new place, a race card, everywhere the year went, and next year rising behind a ridge](docs/preview.jpg)
 
 ## Make your film
 
@@ -20,7 +20,7 @@ That link is it. It's a web page. No install, no account, free and open source.
 
 **2. Open [Humblebrag](https://humblebrag.kylejsears.com/)** and drop in the file. For the best experience, use a computer.
 
-**3. Watch it, then fix it up.** Your film is built straight away, and you edit beside it. Type your official times and placings on the race bibs, leave out any race you'd rather forget, pick the colours, and add next year's races if you have any planned.
+**3. Watch it, then fix it up.** Your film is built straight away, and you edit beside it. Choose a length (20, 30 or 45 seconds, or a minute) and what to show off: races, travel, distance, climbing, time, or how often you showed up. Type your official times and placings on the race bibs, leave out any race you'd rather forget, rename or leave out the places you travelled to, pick the colours, and add next year's races if you have any planned.
 
 **4. Choose "Save video".** Post it anywhere that takes vertical video, and add audio there. Share this tool with your friends so they can be as cool as you are.
 
@@ -30,7 +30,7 @@ No file yet? Choose **Try it with a made-up athlete** on the page.
 
 - Your activities are read on your own device. They are never uploaded, and nobody running this project can see them.
 - An Apple Health export holds your full medical history, not just workouts. The page skips past everything except workouts. Don't send that file to anyone, including an AI assistant, your private health data is in it.
-- **Hide where I live** is on by default. It leaves a blank circle around places you often start or finish, and trims both ends of every route.
+- **Hide where I live** is on by default. It leaves a blank circle around places you often start or finish, and trims both ends of every route. The film then calls your home area "Home" and never names the town, unless you type a name yourself. Places you travelled to are named, so leave out any you'd rather keep to yourself.
 - **Featured races keep their full ends.** If a race starts at your door, don't feature it.
 - To draw the mountains, the page downloads public elevation maps from Amazon's servers. Amazon can see which general areas were requested, but not your routes.
 - Watch your film once before you post it. You know your neighbourhood better than the page does.

@@ -130,6 +130,17 @@ legend { font-size: 20px; line-height: 24px; margin-bottom: 12px; }
 .year select { position: absolute; inset: 0; width: 100%; opacity: 0; font-size: 16px; cursor: pointer; }
 .year:has(select:focus-visible) { outline: 2px solid var(--fresh); outline-offset: 3px; }
 .year:has(select:disabled) svg { display: none; }
+.mix { display: grid; gap: 24px; }
+.mix .note { margin-top: 12px; }
+.mix > .note { margin: 0; padding-left: 12px; border-left: 2px solid var(--fresh); }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips label { cursor: pointer; }
+.chips input { position: absolute; opacity: 0; pointer-events: none; }
+.chips span { display: block; padding: 8px 16px; border: 1px solid var(--line); border-radius: 8px; font-weight: 600; line-height: 24px; transition: background-color .15s var(--ease), color .15s var(--ease); }
+.chips label:hover span { background: var(--raised); }
+.chips input:checked + span { background: var(--fresh); border-color: var(--fresh); color: var(--on-fresh); }
+.chips input:focus-visible + span { outline: 2px solid var(--fresh); outline-offset: 2px; }
+.chips input:disabled + span, .seg input:disabled + span { opacity: .45; cursor: not-allowed; background: none; }
 .look { display: flex; flex-wrap: wrap; gap: 24px 40px; }
 .themes { display: grid; gap: 16px; }
 .themes .note { margin-bottom: 8px; }
@@ -164,9 +175,14 @@ legend { font-size: 20px; line-height: 24px; margin-bottom: 12px; }
 .rows > * { min-height: 48px; border-top: 1px solid var(--line); }
 .rows > :last-child { border-bottom: 1px solid var(--line); }
 .pick { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto auto; gap: 12px; align-items: center; }
-.pick .when { font: 700 20px/24px var(--cond); color: var(--fresh); }
+.place { display: grid; grid-template-columns: 56px minmax(0, 1fr) auto 76px; gap: 12px; align-items: center; }
+.place input { min-width: 0; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--paper); font: 600 24px/28px var(--cond); }
+.place input::placeholder { color: var(--soft); opacity: .8; }
+.place input:disabled { opacity: .5; text-decoration: line-through; }
+.place .text { justify-self: end; }
+.pick .when, .place .when { font: 700 20px/24px var(--cond); color: var(--fresh); }
 .pick .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pick .far { color: var(--soft); font-variant-numeric: tabular-nums; }
+.pick .far, .place .far { color: var(--soft); font-variant-numeric: tabular-nums; }
 .field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 select, .plan input { font: 400 16px/24px Barlow, sans-serif; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--paper); }
 .field select { flex: 1; min-width: 0; width: 100%; }
@@ -189,6 +205,8 @@ select, .plan input { font: 400 16px/24px Barlow, sans-serif; min-height: 44px; 
   .app { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 20px; }
   .panel { padding-top: 24px; min-height: 0; }
   .swatches { grid-template-columns: repeat(4, 1fr); }
+  .place { grid-template-columns: 48px minmax(0, 1fr) 76px; }
+  .place .far { display: none; }
   /* On the landing page the film comes after the actions, then the how-to, then the footer. */
   [data-view=landing] .app { display: flex; flex-direction: column; gap: 20px; padding-top: 24px; }
   [data-view=landing] :is(.panel, #landing) { display: contents; }

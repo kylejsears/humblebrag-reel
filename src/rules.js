@@ -1,0 +1,66 @@
+// The rulebook: what each length and emphasis allows. The editor and the film both read it, so
+// they always agree. Times are in seconds, on half-seconds, to stay on the beat at 120 BPM.
+
+/** intro = opening globe, finale = totals begin, teaser = next year begins. need = activities it takes to fill it. */
+export const TIMES = {
+  20: { length: 20, intro: 2, finale: 15, teaser: 17.5, need: 0 },
+  30: { length: 30, intro: 3, finale: 24, teaser: 27, need: 0 },
+  45: { length: 45, intro: 3, finale: 37.5, teaser: 41, need: 20 },
+  60: { length: 60, intro: 3, finale: 52, teaser: 56, need: 40 },
+};
+export const LENGTHS = [20, 30, 45, 60];
+export const lengthName = n => n === 60 ? '1 minute' : `${n} seconds`;
+
+/** has(facts) says whether the year has enough of it to be worth showing off; why explains a no. */
+export const FOCUS = {
+  races: { label: 'Races', has: f => f.races > 0, why: 'Add a race below first' },
+  travel: { label: 'Travel', has: f => f.away > 0, why: 'Needs a trip 100 km or more from home' },
+  distance: { label: 'Distance', has: f => f.dist >= 50000, why: 'Needs at least 50 km in the year' },
+  climb: { label: 'Climbing', has: f => f.gain >= 500, why: 'Needs at least 500 m of climbing' },
+  time: { label: 'Time', has: f => f.moving >= 36000, why: 'Needs at least 10 hours in the year' },
+  days: { label: 'Showing up', has: f => f.days >= 12, why: 'Needs at least 12 active days' },
+};
+export const STATS = ['distance', 'climb', 'time', 'days']; // these get a shot of their own
+
+/** What a film of this length, with this emphasis, is made of. */
+export function recipe(length = 30, focus = []) {
+  const at = (...v) => v[LENGTHS.indexOf(length)], races = focus.includes('races'), travel = focus.includes('travel'), only = focus.length > 0;
+  return {
+    time: TIMES[length],
+    maxFocus: at(1, 2, 3, 4),
+    // Emphasise something and it gets more and longer shots. Everything else makes room.
+    maxRaces: races ? at(4, 6, 10, 12) : only ? at(2, 4, 6, 8) : at(3, 6, 8, 12),
+    maxTrips: travel ? at(3, 5, 8, 12) : only ? at(0, 2, 4, 5) : at(1, 5, 6, 8),
+    race: races ? { want: at(2.5, 3, 3.5, 4), min: at(2, focus.length > 1 ? 2 : 2.5, focus.length > 2 ? 2 : 2.5, 2.5) } : { want: at(2, 2.5, 3, 3), min: 2 },
+    arrive: travel ? { want: at(1.5, 2, 2, 2.5), min: 1.5 } : { want: at(1.5, 1.5, 2, 2), min: 1.5 },
+    map: travel ? { want: at(2, 3, 3, 3.5), min: 2 } : length === 20 ? null : { want: at(0, 2, 2.5, 3), min: 2 },
+    stat: at(2, 2.5, 3, 3.5),
+    stats: STATS.filter(k => focus.includes(k)),
+    away: { min: at(1, 1.5, 1.5, 2), weight: travel ? 4 : length > 30 ? 2 : 1 }, // share of the time spent where you travelled
+    home: { keep: travel || length === 20 ? 1 : 2, share: only ? .15 : .3 },
+    lead: focus.find(k => k === 'distance' || k === 'climb' || k === 'time') ?? null, // the biggest number on screen
+  };
+}
+
+/** Numbers the rules need. away = places travelled to. */
+export function factsOf(acts, races, away) {
+  const sum = k => acts.reduce((s, a) => s + a[k], 0);
+  return { acts: acts.length, races, away, dist: sum('dist'), gain: sum('gain'), moving: sum('moving'), days: new Set(acts.map(a => a.date.toDateString())).size };
+}
+
+/**
+ * Turns a wish into something that works, and explains what isn't available.
+ * Returns { length, focus, lengths: [{value, why}], focuses: [{key, label, why}] }; an empty why means it can be chosen.
+ */
+export function check(facts, length, focus) {
+  const short = n => facts.acts < TIMES[n].need ? `Needs ${TIMES[n].need} activities. This year has ${facts.acts}` : '';
+  if (!TIMES[length]) length = 30;
+  while (short(length)) length = LENGTHS[LENGTHS.indexOf(length) - 1];
+  const max = recipe(length).maxFocus;
+  focus = [...new Set(focus)].filter(k => FOCUS[k]?.has(facts)).slice(0, max);
+  return {
+    length, focus, max,
+    lengths: LENGTHS.map(value => ({ value, why: short(value) })),
+    focuses: Object.entries(FOCUS).map(([key, f]) => ({ key, label: f.label, why: !f.has(facts) ? f.why : max > 1 && focus.length >= max && !focus.includes(key) ? 'full' : '' })),
+  };
+}
