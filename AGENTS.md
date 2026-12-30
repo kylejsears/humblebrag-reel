@@ -73,6 +73,10 @@ Someone who has never used GitHub or a terminal. So:
 - **Race not detected:** `RACE_WORDS` and `NOT_RACE` in `src/strava.js`. Users can also add any activity by hand.
 - **Timing:** `FILM` and `raceLen` in `src/timeline.js`.
 
+## Publishing
+
+Pushes to `main` deploy to https://humblebrag.kylejsears.com through Cloudflare Workers Builds, using `wrangler.jsonc`. There is still no build step. Any new top-level file or folder the page loads must be added to `.assetsignore`, or it will 404 in production.
+
 ## Running and checking
 
 ```
