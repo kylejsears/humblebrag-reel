@@ -54,7 +54,6 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
   const gl = new THREE.WebGLRenderer({ canvas: glCanvas, antialias: true, alpha: true, preserveDrawingBuffer: true });
   gl.outputColorSpace = THREE.LinearSRGBColorSpace; gl.setSize(W, H, false); gl.setClearColor(0, 0);
   const cam = new THREE.PerspectiveCamera(34, W / H, .1, 200);
-  const globe = buildGlobe(T);
   const wipeMat = new THREE.ShaderMaterial({ transparent: true, depthTest: false, uniforms: { p: { value: 0 }, seed: { value: 0 }, ink: { value: new THREE.Color(T.ink) }, line: { value: new THREE.Color(T.settled) } },
     vertexShader: 'varying vec2 vUv; void main(){ vUv=uv; gl_Position=vec4(position.xy,0.,1.); }', fragmentShader: WIPE, blending: THREE.NoBlending });
   const wipeScene = new THREE.Scene(); const quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), wipeMat); quad.frustumCulled = false; wipeScene.add(quad);
@@ -66,16 +65,27 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
     else if (b.place && b.kind !== 'arrive') wanted.set(b.place, { items: b.place.acts });
   }
   if (tl.home) wanted.set(tl.home, { items: tl.home.acts });
-  const sets = new Map(); let done = 0, flat = 0;
-  const dispose = () => { gl.dispose(); gl.forceContextLoss(); };
-  try { onProgress(0); for (const [key, w] of wanted) {
-    const fr = frameFor(w.items.map(a => a.track), w.race ? { pad: 1.75, min: 5000, max: 160000 } : { pad: 1.35, min: 9000, max: 80000, trim: w.items.length > 3 ? .03 : 0 });
-    const terrain = await buildTerrain(fr, T); if (!terrain.ok) flat++;
-    const rib = buildRibbons(w.items.map(a => ({ track: a.track, t0: a.t0, t1: a.t1, race: !!w.race || tl.races.includes(a) })), terrain, T);
-    const scene = new THREE.Scene(); scene.add(terrain.mesh, rib.group);
-    sets.set(key, { scene, terrain, rib, labels: w.race ? [] : pickLabels(fr, terrain), home: key === tl.home });
-    onProgress(++done / wanted.size); await new Promise(r => setTimeout(r));
-  } } catch (e) { dispose(); throw e; } // the page throws from onProgress to cancel
+  const sets = new Map(); let done = 0, flat = 0, alive = true, globe;
+  const dispose = () => { alive = false; gl.dispose(); gl.forceContextLoss(); };
+  // Between steps, let the page draw. Everything is sent to the graphics card now, so no cut stutters later.
+  const breathe = () => new Promise(r => setTimeout(r)), warm = async scene => {
+    if (!alive) return; await breathe(); if (!alive) return;
+    scene.traverse(o => { const m = o.material?.uniforms?.map?.value; if (m) gl.initTexture(m); }); await breathe(); if (!alive) return;
+    cam.position.set(0, 14, 14); cam.lookAt(0, 0, 0); cam.updateMatrixWorld(); gl.render(scene, cam); await breathe();
+  };
+  const step = () => onProgress(++done / (wanted.size + 1));
+  try {
+    onProgress(0);
+    await Promise.all([buildGlobe(T).then(async g => { globe = g; await warm(g); step(); }), ...[...wanted].map(async ([key, w]) => {
+      const fr = frameFor(w.items.map(a => a.track), w.race ? { pad: 1.75, min: 5000, max: 160000 } : { pad: 1.35, min: 9000, max: 80000, trim: w.items.length > 3 ? .03 : 0 });
+      const terrain = await buildTerrain(fr, T); if (!terrain.ok) flat++;
+      await breathe(); if (!alive) return;
+      const rib = buildRibbons(w.items.map(a => ({ track: a.track, t0: a.t0, t1: a.t1, race: !!w.race || tl.races.includes(a) })), terrain, T);
+      const scene = new THREE.Scene(); scene.add(terrain.mesh, rib.group);
+      sets.set(key, { scene, terrain, rib, labels: w.race ? [] : pickLabels(fr, terrain), home: key === tl.home });
+      await warm(scene); step();
+    })]);
+  } catch (e) { dispose(); throw e; } // the page throws from onProgress to cancel
 
   function pickLabels(fr, terrain) {
     const out = [];

@@ -37,7 +37,10 @@ Someone who has never used GitHub or a terminal. So:
 | `src/spotlight.js` | Pictures for the shots that show off one number |
 | `src/places.js` | Groups activities into places, names them, picks the trips worth showing |
 | `src/film.js` | Every shot and all text in the film |
-| `src/terrain.js` | Elevation tiles to 3D landscape with light, shadow, contours |
+| `src/terrain.js` | Downloads elevation tiles and builds the 3D landscape |
+| `src/relief.js` | The heavy sums: heights, sea, light, shadow, contours, and the globe's map. No page or network in here |
+| `src/relief-worker.js`, `src/workshop.js` | Run `relief.js` on background threads, and remember recent results so small changes are quick |
+| `src/motion.js` | Fades, glides and the dissolve between films. Everything respects "reduce motion" |
 | `src/ribbons.js` | Route lines |
 | `src/globe.js` | The globe: opening, flights and the map |
 | `src/themes.js` | **Colours** |
@@ -51,6 +54,7 @@ Someone who has never used GitHub or a terminal. So:
 - The film sits on one side and the panel beside it changes. `body[data-view]` says which panel is showing.
 - Dropping an export builds the film at once from the detected races. There is no "make" button.
 - Words and units change instantly (`live()`), because `draw(t)` reads them each time. Year, length, what to show off, colours, privacy and the set of races or places need a rebuild (`rebuildSoon()`).
+- A rebuild leaves the old film playing with a small "Updating your film" note, then dissolves to the new one (`keep` in `build()`). The big loading screen is only for a new export or year. Keep heavy work in `relief.js`, or the page will stutter.
 - Typing in a field moves the film to the moment that shows it. On phones the film shrinks and stays in view.
 - The page takes its colours from the chosen theme (`paintPage()`), so use the variables in `style.css`, not fixed colours.
 

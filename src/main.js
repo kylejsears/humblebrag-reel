@@ -10,6 +10,7 @@ import { THEMES } from './themes.js';
 import { LENGTHS, FOCUS, lengthName, recipe, factsOf, check } from './rules.js';
 import { AWAY, findPlaces } from './places.js';
 import { drawRidge, moveRidge } from './ridge.js';
+import { enter, appear, say, glide, dissolve } from './motion.js';
 
 const $ = id => document.getElementById(id);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
@@ -36,15 +37,20 @@ function fail(e) {
   console.error(e); S.lastError = e?.message ?? String(e);
   const key = /webgl/i.test(S.lastError) ? 'NO_3D' : S.lastError;
   $('errorText').textContent = MESSAGES[key] ?? 'Something went wrong. Reload the page and try once more. If it happens again, the button below copies a message you can paste to an AI assistant.';
-  $('error').hidden = false; $('error').scrollIntoView({ block: 'nearest' });
+  $('error').hidden = false; appear($('error')); $('error').scrollIntoView({ block: 'nearest' });
 }
 const clearError = () => { $('error').hidden = true; };
-const busy = (msg, p = 0) => { $('status').hidden = !msg; $('statusText').textContent = msg || ''; $('bar').value = p; $('film').parentNode.classList.toggle('busy', !!msg); };
+const frame = document.querySelector('.frame');
+/** The big loading screen, for a new export or year. The words stay put while it fades away. */
+const busy = (msg, p = 0) => { if (msg) { say($('statusText'), msg); $('bar').value = p; } frame.classList.toggle('busy', !!msg); if (msg) updating(null); };
+/** The small note, for changes to a film that is already playing. null hides it. */
+function updating(p) { const on = p != null; frame.classList.toggle('updating', on); if (on) $('updateBar').value = p; $('updating').firstChild.textContent = on ? 'Updating your film' : ''; }
 function view(name) {
-  document.body.dataset.view = name; mini(false);
+  const was = document.body.dataset.view; document.body.dataset.view = name; mini(false);
   // While loading, the panel you came from stays visible but can't be used.
   if (name !== 'loading') for (const v of ['landing', 'edit', 'saved']) $(v).hidden = v !== name;
   $('panel').inert = name === 'loading'; scrollTo({ top: 0 });
+  if (name !== 'loading' && name !== was) enter($(name));
 }
 
 // ---- Getting the export ----
@@ -106,23 +112,26 @@ async function useYear() {
 // rules.js decides what is possible. This only shows it.
 function renderMix() {
   const skip = new Set([...S.places].filter(([, p]) => p.skip).map(([k]) => k)), away = findPlaces(S.acts, skip).filter(p => p.away >= AWAY).length;
-  const c = check(factsOf(S.acts, S.on.size, away), S.length, S.focus), focused = document.activeElement?.closest('#lengths, #focuses') && document.activeElement.value;
+  const c = check(factsOf(S.acts, S.on.size, away), S.length, S.focus);
   S.length = c.length; S.focus = c.focus;
-  const box = (type, name, value, label, on, why, pick) => el('label', {}, el('input', { type, name, value, checked: on, disabled: !!why, onchange: pick }), el('span', { textContent: label }));
-  $('lengths').replaceChildren(...c.lengths.map(({ value, why }) => box('radio', 'length', value, value === 60 ? '1 min' : `${value} s`, value === c.length, why, () => { S.length = value; recut(); })));
-  $('focuses').replaceChildren(...c.focuses.map(({ key, label, why }) => box('checkbox', 'focus', key, label, c.focus.includes(key), why, e => { S.focus = e.target.checked ? [...c.max === 1 ? [] : S.focus, key] : S.focus.filter(k => k !== key); recut(); })));
+  const box = (home, type, key, label, on, why, pick) => {
+    let i = $(home).querySelector(`[value="${key}"]`); // kept between renders, so the change of colour is a fade
+    if (!i) { i = el('input', { type, name: home, value: key }); $(home).append(el('label', {}, i, el('span', { textContent: label }))); }
+    i.checked = on; i.disabled = !!why; i.onchange = pick;
+  };
+  for (const { value, why } of c.lengths) box('lengths', 'radio', value, value === 60 ? '1 min' : `${value} s`, value === c.length, why, () => { S.length = value; recut(); });
+  for (const { key, label, why } of c.focuses) box('focuses', 'checkbox', key, label, c.focus.includes(key), why, e => { S.focus = e.target.checked ? [...c.max === 1 ? [] : S.focus, key] : S.focus.filter(k => k !== key); recut(); });
   const short = c.lengths.find(l => l.why); $('lengthNote').hidden = !short; $('lengthNote').textContent = short ? `${lengthName(short.value)}: ${short.why.replace('Needs', 'needs')}.` : '';
   const no = c.focuses.filter(f => f.why && f.why !== 'full').map(f => `${f.label}: ${f.why.replace(/^Needs/, 'needs').replace(/^Add/, 'add')}.`);
-  $('focusNote').textContent = [`${c.max === 1 ? 'Pick one' : `Pick up to ${c.max}`} for ${lengthName(c.length)}. With none, you get a bit of everything.`, ...no].join(' ');
-  if (focused) document.querySelector(`#lengths [value="${focused}"], #focuses [value="${focused}"]`)?.focus({ preventScroll: true });
+  say($('focusNote'), [`${c.max === 1 ? 'Pick one' : `Pick up to ${c.max}`} for ${lengthName(c.length)}. With none, you get a bit of everything.`, ...no].join(' '));
   renderRaces();
 }
-function recut() { renderMix(); remember(); rebuildSoon(); }
+function recut() { glide($('edit'), renderMix); remember(); rebuildSoon(); }
 /** Says in words what the rules made of it. */
 function renderCut() {
   const { beats, races } = S.film.timeline, n = k => beats.filter(b => b.kind === k).length, some = (k, one) => k ? [`${k} ${one}${k > 1 ? 's' : ''}`] : [];
   const parts = [...some(races.length, 'race'), ...some(n('arrive'), 'trip'), ...beats.filter(b => b.stat).map(b => `a ${b.stat === 'days' ? 'day-by-day' : FOCUS[b.stat].label.toLowerCase()} shot`), ...n('map') ? ['a map of the year'] : []];
-  $('cut').textContent = `This cut has ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? 'your year in one run'}.`;
+  say($('cut'), `This cut has ${parts.length > 1 ? `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}` : parts[0] ?? 'your year in one run'}.`);
 }
 
 // ---- Races ----
@@ -151,19 +160,20 @@ function bibCard(a) {
 function renderRaces() {
   const cut = inCut(), max = recipe(S.length, S.focus).maxRaces, on = S.acts.filter(a => cut.has(a.id)), waiting = S.acts.filter(a => S.on.has(a.id) && !cut.has(a.id)), full = on.length >= max, offer = S.acts.filter(a => S.suggest.includes(a.id) && !S.on.has(a.id)).slice(0, 8);
   $('races').replaceChildren(...on.map(bibCard));
-  $('raceCount').textContent = `${on.length} of ${max}`;
+  say($('raceCount'), `${on.length} of ${max}`);
   $('raceHint').textContent = on.length ? 'Type on a bib to fix a time or add your placing.' + (waiting.length ? ` This cut fits ${max} races, so the rest wait below. They move up if you leave one out or pick a longer film.` : full ? ' Leave one out to add another.' : '')
     : S.apple ? 'Apple Health doesn\'t keep race names. These are your longest workouts. Add your races and type in their names.'
     : 'No races found by name. Add any activity below, or leave this empty.';
-  $('suggest').replaceChildren(...waiting.map(a => el('div', { className: 'pick waiting' }, el('span', { className: 'when', textContent: day(a) }), el('span', { className: 'what', textContent: words(a).name }), el('span', { className: 'far', textContent: 'Waiting' }),
-    el('button', { type: 'button', className: 'text', textContent: 'Leave out', ariaLabel: `Leave out ${a.name}`, onclick: () => toggleRace(a, false) }))), ...offer.map(a => el('div', { className: 'pick' }, el('span', { className: 'when', textContent: day(a) }), el('span', { className: 'what', textContent: a.name }), el('span', { className: 'far', textContent: far(a) }),
-    el('button', { type: 'button', className: 'text', textContent: 'Add', ariaLabel: `Add ${a.name}, ${day(a)}`, disabled: full, onclick: () => toggleRace(a, true) }))));
+  const row = (a, cls, what, how, button) => { const e = el('div', { className: cls }, el('span', { className: 'when', textContent: day(a) }), el('span', { className: 'what', textContent: what }), el('span', { className: 'far', textContent: how }), el('button', { type: 'button', className: 'text', ...button })); e.dataset.id = a.id; return e; };
+  $('suggest').replaceChildren(
+    ...waiting.map(a => row(a, 'pick waiting', words(a).name, 'Waiting', { textContent: 'Leave out', ariaLabel: `Leave out ${a.name}`, onclick: () => toggleRace(a, false) })),
+    ...offer.map(a => row(a, 'pick', a.name, far(a), { textContent: 'Add', ariaLabel: `Add ${a.name}, ${day(a)}`, disabled: full, onclick: () => toggleRace(a, true) })));
   $('addRace').replaceChildren(new Option('Choose an activity', ''), ...S.acts.filter(a => !S.on.has(a.id)).map(a => new Option(`${day(a)}  ${a.name}  (${far(a)})`, a.id)));
   $('addRace').disabled = full;
 }
 function toggleRace(a, on) {
   if (on) { S.on.add(a.id); S.added.add(a.id); } else { S.on.delete(a.id); S.added.delete(a.id); if (!S.suggest.includes(a.id)) S.suggest.push(a.id); }
-  renderMix(); rebuildSoon(on ? a.id : null);
+  glide($('edit'), renderMix); rebuildSoon(on ? a.id : null);
   // The button that was pressed is gone, so put keyboard users somewhere sensible.
   if (on) document.querySelector(`.bib[data-id="${CSS.escape(a.id)}"] .rname`)?.focus({ preventScroll: true }); else $('addRace').focus({ preventScroll: true });
 }
@@ -181,7 +191,7 @@ function renderPlaces() {
   const field = (value, placeholder, label, set) => el('input', { value, placeholder, ariaLabel: label, maxLength: 28, oninput: e => { set(e.target.value); live(); } });
   list.replaceChildren(row('', 'Home', field(S.home, $('privacy').checked ? 'Home' : tl.home?.name, 'Name for home', v => { S.home = v; })),
     ...now.map(([key, p]) => {
-      const toggle = el('button', { type: 'button', className: 'text', textContent: p.skip ? 'Add back' : 'Leave out', ariaLabel: `${p.skip ? 'Add back' : 'Leave out'} ${key}`, onclick: () => { p.skip = !p.skip; toggle.disabled = true; renderMix(); rebuildSoon(); } });
+      const toggle = el('button', { type: 'button', className: 'text', textContent: p.skip ? 'Add back' : 'Leave out', ariaLabel: `${p.skip ? 'Add back' : 'Leave out'} ${key}`, onclick: () => { p.skip = !p.skip; toggle.disabled = true; glide($('edit'), renderMix); rebuildSoon(); } });
       const input = field(p.name || key, key, `Name for ${key}`, v => { p.name = v; }); input.disabled = p.skip;
       return row(key, p.when.toLocaleDateString('en-US', { month: 'short' }), input, el('span', { className: 'far', textContent: awayText(p.away) }), toggle);
     }));
@@ -256,10 +266,13 @@ function live() {
   for (const id in S.cfg.races) { const w = S.edits.get(id); if (w) S.cfg.races[id] = { name: w.name.trim(), result: w.result.trim(), place: w.place.trim() }; }
   if (!S.playing && !S.saving) show();
 }
-/** Year, colours, privacy and the set of races need the landscape built again. The old film stays up meanwhile. */
-async function build({ at = S.t, play = S.playing, race = null, quiet = false } = {}) {
-  clearTimeout(timer); const id = ++job; building = true; stop(); clearError(); $('save').disabled = true;
-  const say = p => { if (id !== job) throw new Error('CANCELLED'); if (!quiet) busy('Building your mountains', p); };
+/**
+ * Makes a new film. A change to the one on screen (keep) leaves it playing until the new one can fade in
+ * at the same point. at = where to start; left out, it carries on from wherever the old film has got to.
+ */
+async function build({ at = null, play = null, race = null, quiet = false, keep = false } = {}) {
+  clearTimeout(timer); timer = 0; const id = ++job; building = true; clearError(); $('save').disabled = true; keep &&= !!S.film; if (!keep) { play ??= S.playing; stop(); }
+  const say = p => { if (id !== job) throw new Error('CANCELLED'); if (keep) updating(Math.max(.08, p)); else if (!quiet) busy('Building your mountains', p); };
   const cut = inCut(), chosen = S.acts.filter(a => cut.has(a.id)), canvas = el('canvas', { id: 'film', role: 'img', ariaLabel: 'Film preview' }); let film = null;
   const cfg = { name: '', year: S.year, units: 'mi', theme: store.theme, races: Object.fromEntries(chosen.map(a => [a.id, { ...words(a) }])), next: [], length: S.length, focus: [...S.focus],
     home: '', places: {}, hideHome: $('privacy').checked, skip: [...S.places].filter(([, p]) => p.skip).map(([k]) => k) };
@@ -267,19 +280,21 @@ async function build({ at = S.t, play = S.playing, race = null, quiet = false } 
     say(0); film = await createFilm(canvas, prepareTracks(S.acts, cut, $('privacy').checked), cfg, say); say(1);
   } catch (e) {
     film?.dispose(); if (id !== job) return;
-    building = false; busy(''); $('save').disabled = !S.film; if (quiet) { console.warn(e); $('playSample').hidden = !!S.film; } else fail(e); return;
+    building = false; busy(''); updating(null); $('save').disabled = !S.film; if (quiet) { console.warn(e); $('playSample').hidden = !!S.film; } else fail(e); return;
   }
-  building = false; busy(''); const old = S.film, len = film.timeline.time.length; if (old && at === S.t) at *= len / old.timeline.time.length; // stay at the same point of the year
-  S.film = film; S.cfg = cfg; S.t = at; $('scrub').max = len; $('nextPart').dataset.seek = len - 1; renderPlaces(); renderCut(); live();
-  S.t = (race && raceTime(race)) ?? at; film.draw(S.t); $('film').replaceWith(canvas); old?.dispose(); canvas.parentNode.classList.add('ready');
+  building = false; busy(''); updating(null); const old = S.film, len = film.timeline.time.length; play ??= S.playing;
+  at ??= S.t * (old ? len / old.timeline.time.length : 1); // the same point of the year
+  S.film = film; S.cfg = cfg; S.t = at; $('scrub').max = len; $('nextPart').dataset.seek = len - 1;
+  if (race && raceTime(race)) { S.t = raceTime(race); play = false; }
+  glide($('edit'), () => { renderPlaces(); renderCut(); });
+  if (!play) stop(); live(); film.draw(S.t); dissolve(frame, canvas); old?.dispose();
   drawRidge($('ridge'), film.timeline); $('playSample').hidden = true; $('flat').hidden = !film.flat;
-  $('play').disabled = $('scrub').disabled = $('save').disabled = false; show(); if (play && race == null) start();
+  $('play').disabled = $('scrub').disabled = $('save').disabled = false; mark(S.t); if (play && !S.playing) start();
 }
-let soon = {};
+/** Several quick changes make one new film. */
 function rebuildSoon(race) {
-  // Several quick changes make one rebuild. Whatever was playing carries on afterwards.
-  soon = { race: race ?? null, play: S.playing || (timer ? soon.play : false) }; clearTimeout(timer); $('save').disabled = true;
-  timer = setTimeout(() => { timer = 0; build(soon); }, 450);
+  clearTimeout(timer); $('save').disabled = true; if (S.film) updating(.04);
+  timer = setTimeout(() => build({ race: race ?? null, keep: true }), 220);
 }
 const raceTime = id => { const b = S.film?.timeline.beats.find(b => b.race?.id === id); return b ? b.slam + .75 : null; };
 
@@ -287,7 +302,7 @@ $('edit').onsubmit = e => e.preventDefault();
 $('name').oninput = live;
 $('year').onchange = async () => { stop(); $('panel').inert = true; try { await useYear(); $('panel').inert = false; await build({ at: 0, play: !calm }); } catch (e) { busy(''); fail(e); } finally { $('panel').inert = false; } };
 $('privacy').onchange = () => rebuildSoon();
-$('redraw').onclick = () => build();
+$('redraw').onclick = () => build({ keep: true });
 for (const r of $('edit').elements.units) r.onchange = () => { renderRaces(); if (S.film) renderPlaces(); live(); };
 for (const r of $('edit').elements.theme) r.onchange = () => { paintPage(); remember(); rebuildSoon(); };
 
@@ -296,12 +311,16 @@ $('edit').addEventListener('focusin', e => {
   const typing = e.target.matches('input:not([type=radio], [type=checkbox]), .plan select'); if (!typing) return;
   const card = e.target.closest('[data-id]'), t = card ? raceTime(card.dataset.id) : +e.target.closest('[data-seek]')?.dataset.seek;
   if (small.matches && !document.body.classList.contains('mini')) {
-    const y = e.target.getBoundingClientRect().top; mini(true); scrollBy(0, e.target.getBoundingClientRect().top - y);
+    shrink(e.target);
     if (e.target.getBoundingClientRect().top < 290) e.target.scrollIntoView({ block: 'center' });
   }
   if (S.film && !building && t) { stop(); S.t = t; show(); }
 });
 function mini(on) { document.body.classList.toggle('mini', on); }
+/** Shrinks the film without moving what's under your finger. */
+function shrink(at) { const y = at.getBoundingClientRect().top; mini(true); scrollBy(0, at.getBoundingClientRect().top - y); }
+// On a phone, a tap on any choice does the same, so you can see the film change.
+$('edit').addEventListener('change', e => { if (small.matches && !document.body.classList.contains('mini') && e.target.matches('input, select')) shrink(e.target.closest('label') ?? e.target); }, true);
 
 // ---- Playing ----
 let raf = 0, last = 0;
@@ -317,7 +336,7 @@ function start() { if (!S.film || S.saving) return; playing(true); last = perfor
 function stop() { playing(false); }
 const playPause = () => { if (S.playing) return stop(); if (small.matches && document.body.classList.contains('mini')) { mini(false); scrollTo({ top: 0 }); } start(); };
 $('play').onclick = playPause;
-document.querySelector('.frame').addEventListener('click', e => { if (e.target.id === 'film' && !building) playPause(); });
+frame.addEventListener('click', e => { if (e.target.id === 'film') playPause(); });
 $('scrub').oninput = e => { stop(); S.t = +e.target.value; show(); };
 
 // ---- Saving ----
@@ -325,12 +344,12 @@ let url = '';
 const fileName = () => `humblebrag-${S.year}.mp4`;
 $('save').onclick = async () => {
   clearError(); stop(); const note = $('saveNote').textContent, from = S.t;
-  S.saving = new AbortController(); $('play').disabled = $('scrub').disabled = $('panel').inert = true; $('save').hidden = true; $('cancel').hidden = false; let blob = null;
+  S.saving = new AbortController(); $('play').disabled = $('scrub').disabled = $('panel').inert = true; $('save').hidden = true; $('cancel').hidden = $('saveBar').hidden = false; $('saveBar').value = 0; let blob = null;
   const lock = await navigator.wakeLock?.request('screen').catch(() => null);
   try {
-    blob = await saveVideo($('film'), S.film, { signal: S.saving.signal, onProgress: p => { mark(p * S.film.timeline.time.length); $('saveNote').textContent = `Saving, ${Math.round(p * 100)}%. Keep this tab open and in front`; } });
+    blob = await saveVideo($('film'), S.film, { signal: S.saving.signal, onProgress: p => { mark(p * S.film.timeline.time.length); $('saveBar').value = p; $('saveNote').textContent = `Saving, ${Math.round(p * 100)}%. Keep this tab open and in front`; } });
   } catch (e) { fail(e); }
-  lock?.release(); S.saving = null; $('play').disabled = $('scrub').disabled = $('panel').inert = false; $('save').hidden = false; $('cancel').hidden = true; $('saveNote').textContent = note;
+  lock?.release(); S.saving = null; $('play').disabled = $('scrub').disabled = $('panel').inert = false; $('save').hidden = false; $('cancel').hidden = $('saveBar').hidden = true; $('saveNote').textContent = note;
   S.t = blob ? 0 : from; show(); if (blob) saved(blob);
 };
 $('cancel').onclick = () => S.saving?.abort();

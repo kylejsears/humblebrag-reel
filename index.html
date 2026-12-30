@@ -17,7 +17,12 @@
   <div class="frame">
     <canvas id="film" width="1080" height="1920" role="img" aria-label="Film preview"></canvas>
     <button type="button" id="playSample" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg>Play the sample film</button>
-    <div id="status" role="status" hidden><p id="statusText"></p><progress id="bar" max="1" value="0" aria-label="Progress"></progress></div>
+    <div id="status" role="status">
+      <div class="range" aria-hidden="true"><svg viewBox="0 0 240 80" preserveAspectRatio="none"><path d="M0 60 24 40l12 8 26-30 14 14 10-6 24 26 18-14 22 18 20-34 16 16 12-8 28 30 14-10 20 10v40H0z"/></svg><div class="sweep"><svg viewBox="0 0 240 80" preserveAspectRatio="none"><path d="M0 60 24 40l12 8 26-30 14 14 10-6 24 26 18-14 22 18 20-34 16 16 12-8 28 30 14-10 20 10v40H0z"/></svg></div></div>
+      <p id="statusText"></p><progress id="bar" max="1" value="0" aria-label="Progress"></progress>
+    </div>
+    <div id="updating" role="status"><span></span></div>
+    <progress id="updateBar" max="1" value="0" aria-hidden="true"></progress>
   </div>
   <div class="transport">
     <button type="button" class="icon" id="play" aria-label="Play" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path class="i-play" d="M7 4.5v15l12-7.5z"/><path class="i-pause" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
@@ -32,6 +37,7 @@
   <div class="save not-landing">
     <button type="button" class="main" id="save" disabled>Save video</button>
     <button type="button" class="quiet" id="cancel" hidden>Cancel</button>
+    <progress id="saveBar" max="1" value="0" aria-label="Saving" hidden></progress>
     <p id="saveNote" class="caption">1080 × 1920 MP4, no sound</p>
     <p id="flat" class="caption warn" hidden>Some mountain data didn't download, so part of the film is flat. Check your connection and turn off any ad blocker for this page. <button type="button" class="text" id="redraw">Try again</button></p>
   </div>

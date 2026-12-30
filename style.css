@@ -4,6 +4,12 @@
 @font-face { font-family: Barlow; font-weight: 400; src: url(fonts/barlow-latin-400-normal.woff2) format("woff2"); }
 @font-face { font-family: Barlow; font-weight: 600; src: url(fonts/barlow-latin-600-normal.woff2) format("woff2"); }
 
+/* Registered as colours, so a new theme washes over the page instead of snapping. */
+@property --ink { syntax: "<color>"; inherits: true; initial-value: #0a1218; }
+@property --paper { syntax: "<color>"; inherits: true; initial-value: #f4eee1; }
+@property --fresh { syntax: "<color>"; inherits: true; initial-value: #ffd84d; }
+@property --race { syntax: "<color>"; inherits: true; initial-value: #ff3d68; }
+
 /* These colours come from the film's theme. main.js swaps them when the theme changes. */
 :root {
   --ink: #0a1218; --paper: #f4eee1; --fresh: #ffd84d; --race: #ff3d68; --on-race: #fff; --on-fresh: #15181b; --hole: #0a1218;
@@ -11,6 +17,7 @@
   --line: color-mix(in srgb, var(--paper) 12%, transparent); --soft: color-mix(in srgb, var(--paper) 70%, var(--ink));
   --cond: "Barlow Condensed", "Arial Narrow", sans-serif; --ease: cubic-bezier(.22, 1, .36, 1);
   color-scheme: dark; accent-color: var(--fresh);
+  transition: --ink .6s var(--ease), --paper .6s var(--ease), --fresh .6s var(--ease), --race .6s var(--ease);
 }
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
@@ -43,13 +50,33 @@ footer .between { margin-bottom: 16px; }
 /* Film */
 .frame { position: relative; aspect-ratio: 9 / 16; border-radius: 12px; overflow: hidden; background: #0a1218 url(assets/sample-poster.jpg) center / cover; }
 .frame.ready { background: none; }
-.frame canvas { display: block; width: 100%; height: 100%; cursor: pointer; }
-.frame.busy canvas { opacity: .35; }
-#status { position: absolute; inset: auto 0 0; padding: 96px 24px 32px; background: linear-gradient(transparent, var(--ink) 60%); }
+.frame canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; cursor: pointer; }
+.frame.busy canvas { opacity: .25; }
+#status { position: absolute; inset: 0; padding: 0 24px 32px; display: flex; flex-direction: column; justify-content: flex-end; background: linear-gradient(transparent 30%, var(--ink) 85%); pointer-events: none; }
+#status, #updating, #updateBar { opacity: 0; visibility: hidden; transition: opacity .3s var(--ease), visibility 0s .3s; }
+.busy #status, .updating #updating, .updating #updateBar { opacity: 1; visibility: visible; transition: opacity .3s var(--ease), visibility 0s; }
+/* A light passes along a mountain range. Only transforms move, so it stays smooth while the page works. */
+/* Until the new export is ready, the flags and summary still belong to the last film. */
+.ridge, #cut { transition: opacity .3s var(--ease); }
+.frame.busy ~ .transport .ridge, body:has(.frame.busy) #cut { opacity: 0; }
+.range { position: relative; height: 72px; margin-bottom: 24px; overflow: hidden; }
+.range svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: var(--raised); }
+.sweep { position: absolute; inset: 0 auto 0 0; width: 35%; overflow: hidden; transform: translateX(-100%); -webkit-mask: linear-gradient(90deg, transparent, #000 50%, transparent); mask: linear-gradient(90deg, transparent, #000 50%, transparent); }
+.sweep svg { width: 285.714%; fill: var(--fresh); transform: translateX(35%); }
+.busy .sweep { animation: sweep 1.8s ease-in-out infinite; }
+.busy .sweep svg { animation: unsweep 1.8s ease-in-out infinite; }
+@keyframes sweep { to { transform: translateX(285.714%); } }
+@keyframes unsweep { to { transform: translateX(-100%); } }
+/* Small changes: the film keeps playing under a quiet note until the new one is ready. */
+#updating { position: absolute; left: 50%; bottom: 20px; transform: translateX(-50%); display: flex; align-items: center; gap: 8px; padding: 8px 12px; border-radius: 8px; background: var(--card); font-weight: 600; font-size: 14px; line-height: 20px; white-space: nowrap; pointer-events: none; }
+#updating::before { content: ""; width: 14px; height: 14px; border: 2px solid var(--line); border-top-color: var(--fresh); border-radius: 50%; }
+.updating #updating::before { animation: turn .8s linear infinite; }
+@keyframes turn { to { transform: rotate(1turn); } }
+#updateBar { position: absolute; inset: auto 0 0; background: none; }
 #statusText { font: 700 24px/28px var(--cond); margin-bottom: 12px; }
 progress { appearance: none; display: block; width: 100%; height: 4px; border: 0; background: var(--raised); }
 progress::-webkit-progress-bar { background: var(--raised); }
-progress::-webkit-progress-value { background: var(--fresh); }
+progress::-webkit-progress-value { background: var(--fresh); transition: width .3s var(--ease); }
 progress::-moz-progress-bar { background: var(--fresh); }
 #playSample { position: absolute; left: 50%; bottom: 32px; transform: translateX(-50%); white-space: nowrap; display: flex; gap: 8px; align-items: center; }
 #playSample svg { width: 18px; fill: currentColor; }
@@ -72,7 +99,7 @@ progress::-moz-progress-bar { background: var(--fresh); }
 .warn { color: var(--fresh); }
 
 /* Buttons */
-button, .main, .button { font: 600 16px/20px Barlow, sans-serif; color: var(--paper); cursor: pointer; transition: background-color .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease), transform .15s var(--ease); }
+button, .main, .button { font: 600 16px/20px Barlow, sans-serif; color: var(--paper); cursor: pointer; transition: background-color .15s var(--ease), border-color .15s var(--ease), color .15s var(--ease), transform .15s var(--ease), opacity .25s var(--ease); }
 button:active, .main:active { transform: scale(.98); }
 #playSample:active { transform: translateX(-50%) scale(.98); }
 .quiet, .icon, #playSample { min-height: 44px; padding: 0 16px; border-radius: 8px; border: 1px solid var(--line); background: var(--card); }
@@ -219,8 +246,11 @@ select, .plan input { font: 400 16px/24px Barlow, sans-serif; min-height: 44px; 
   .mini .frame { grid-row: 1 / 4; }
   .mini .transport { grid-row: 2; }
   .mini .save { grid-row: 3; }
-  .mini #status { padding: 32px 8px 12px; }
+  .mini #status { padding: 0 8px 12px; }
+  .mini .range { height: 32px; margin-bottom: 8px; }
+  .mini #updating { padding: 6px; bottom: 10px; }
+  .mini #updating span { display: none; }
   .mini #statusText { font-size: 16px; line-height: 20px; }
 }
 @media (pointer: coarse) { #drop .hint { display: none; } #drop .button { width: 100%; } }
-@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+@media (prefers-reduced-motion: reduce) { *, ::before, ::after { transition: none !important; animation: none !important; } }
