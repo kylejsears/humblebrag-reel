@@ -54,6 +54,8 @@ Still stuck? [Ask an AI assistant](docs/help-with-ai.md). There are messages the
 
 You can make your own version with different colours, wording or timing, even if you've never written code. See [Make your own version](docs/make-your-own-version.md).
 
+**Working on the code?** [AGENTS.md](AGENTS.md) explains how it's built, where everything is and the rules to follow. It's written for AI assistants, but it's the best guide for people too.
+
 ## About this page
 
 You're on GitHub, a site where people share the inner workings of software. Everything listed above this text is the source code. You don't need any of it to make a film.
