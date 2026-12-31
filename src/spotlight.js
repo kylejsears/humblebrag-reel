@@ -14,6 +14,8 @@ export const longestHop = dist => HOPS.filter(h => h.m <= dist).at(-1) ?? null;
 
 const PEAKS = [['Everest', 8849], ['Mont Blanc', 4806], ['Ben Nevis', 1345], ['the Eiffel Tower', 330]];
 /** The grandest thing climbed at least twice, or the smallest one on the list. */
+/** Rounds down, so it's never a boast too far. */
+export const timesUp = (gain, [name, h] = peakFor(gain)) => { const n = gain / h; return `${n >= 2 ? Math.floor(n) : (Math.floor(n * 10) / 10).toFixed(1).replace(/\.0$/, '')} times up ${name}`; };
 export const peakFor = gain => PEAKS.find(([, h]) => gain >= h * 2) ?? PEAKS.at(-1);
 
 const key = d => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 864e5;

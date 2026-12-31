@@ -47,6 +47,7 @@ Someone who has never used GitHub or a terminal. So:
 | `src/export.js` | MP4 saving (WebCodecs through Mediabunny) |
 | `src/sample.js` | The made-up athlete |
 | `assets/sample-poster.jpg` | Still of the sample film at `SAMPLE_START` seconds (in `main.js`), shown until it plays |
+| `assets/share.jpg` | The picture that appears when the link is shared (1200x630), set by the `og:` lines in `index.html`. Those need the full web address |
 | `data/`, `vendor/`, `fonts/` | Map data, libraries, fonts. Don't hand-edit |
 
 ## The page
@@ -56,6 +57,7 @@ Someone who has never used GitHub or a terminal. So:
 - Words and units change instantly (`live()`), because `draw(t)` reads them each time. Year, length, what to show off, colours, privacy and the set of races or places need a rebuild (`rebuildSoon()`).
 - A rebuild leaves the old film playing with a small "Updating your film" note, then dissolves to the new one (`keep` in `build()`). The big loading screen is only for a new export or year. Keep heavy work in `relief.js`, or the page will stutter.
 - Typing in a field moves the film to the moment that shows it. On phones the film shrinks and stays in view.
+- On phones the landing film sits between the headline and the button, sized so both fit on the first screen. Places and Next year start folded (`.fold`). Anything you tap is at least 44px tall.
 - The page takes its colours from the chosen theme (`paintPage()`), so use the variables in `style.css`, not fixed colours.
 
 ## The film
@@ -73,7 +75,7 @@ Times below are for 30 seconds. `TIMES` in `rules.js` has the others.
 
 - `recipe(length, focus)` sets how many races and trips fit and how long each shot wants to be (`want`) and can shrink to (`min`). `buildTimeline()` adds trips while everything fits at `min`, then lengthens shots as far as there's room. `check()` corrects impossible choices and gives the reason shown in the editor.
 - To add something to show off: add it to `FOCUS` (and `STATS` if it has its own shot), then draw it in `spotlight.js` and `statShot`. Comparisons must be true: round down, never up.
-- Cuts fall on half-seconds, to match 120 BPM music.
+- Cuts fall on half-seconds, to match 120 BPM music. The contour wipe is only for somewhere new: the first landing, each flight, and next year (`wipes` in `timeline.js`). Every other cut is straight, so the first frame of each shot is seen: check it.
 - Text stays between `L` and `R` and between about y=250 and y=1560. Instagram's buttons cover the rest.
 - A "place" is a cluster of activities within 45 km. The largest is home. One 100 km or more from home counts as travel (`AWAY`). Trips get a flight for as long as they fit; the rest appear on the map.
 - While "Hide where I live" is on, never draw the home town's name or its labels, or an exact distance from home. `placeName()` and `farFrom()` in `film.js` handle this.

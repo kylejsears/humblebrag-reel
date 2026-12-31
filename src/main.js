@@ -215,8 +215,10 @@ function planRow(r = { when: '', name: '' }) {
   name.onpaste = e => { const s = e.clipboardData.getData('text'); if (!/\n/.test(s.trim())) return; e.preventDefault(); setNext(`${nextText()}\n${s}`); live(); rows().at(-1).querySelector('input').focus({ preventScroll: true }); };
   return row;
 }
+/** Next year's races, counted beside the title so it says something while folded. */
+function countNext() { const n = rows().filter(r => r.querySelector('input').value.trim()).length; $('nextCount').textContent = n ? `${n} ${n === 1 ? 'race' : 'races'}` : 'None yet'; }
 /** Keeps one empty row at the end, until there are seven. */
-function spare() { if (rows().length < MAX_NEXT && (rows().at(-1)?.querySelector('input').value ?? 'x')) $('next').append(planRow()); }
+function spare() { if (rows().length < MAX_NEXT && (rows().at(-1)?.querySelector('input').value ?? 'x')) $('next').append(planRow()); countNext(); }
 function setNext(s) { $('next').replaceChildren(...parseNext(s ?? '').map(planRow)); spare(); }
 
 /** "Apr  City Marathon" -> {when:'Apr', name:'City Marathon'}. Lines without a month still work. */
@@ -316,6 +318,8 @@ $('edit').addEventListener('focusin', e => {
   }
   if (S.film && !building && t) { stop(); S.t = t; show(); }
 });
+// Phones start with the last two sections folded, to keep the page short.
+for (const d of document.querySelectorAll('.fold')) { d.open = !small.matches; d.addEventListener('toggle', () => { if (d.open) for (const e of [...d.children].slice(1)) appear(e); }); }
 function mini(on) { document.body.classList.toggle('mini', on); }
 /** Shrinks the film without moving what's under your finger. */
 function shrink(at) { const y = at.getBoundingClientRect().top; mini(true); scrollBy(0, at.getBoundingClientRect().top - y); }

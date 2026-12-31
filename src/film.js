@@ -9,7 +9,7 @@ import { AWAY } from './places.js';
 import { buildTerrain, frameFor } from './terrain.js';
 import { buildRibbons } from './ribbons.js';
 import { buildGlobe, onGlobe } from './globe.js';
-import { longestHop, peakFor, dayStats, monthHours, drawClimb, drawMarathons, drawTime, drawDays } from './spotlight.js';
+import { longestHop, timesUp, dayStats, monthHours, drawClimb, drawMarathons, drawTime, drawDays } from './spotlight.js';
 
 THREE.ColorManagement.enabled = false;
 export const W = 1080, H = 1920;
@@ -275,7 +275,6 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
 
   // --- Showing off one number ---
   const kit = { ctx, text, faded, hexA, T, L, R }, year = totalsAt(tl.acts, 1e9), days = dayStats(tl.acts), hop = longestHop(year.dist);
-  const times = (n, name) => `${(Math.floor(n * 10) / 10).toFixed(1).replace(/\.0$/, '')} times up ${name}`;
   function statShot(b, t) {
     const u = (t - b.t0) / (b.t1 - b.t0), k = easeInOut(u / .6); let head, big, unitText, line;
     const map = b.stat === 'distance' && (hop || year.dist > 4e7); if (!map) scrim(300, 1150, .92); // the same dark floor as every other shot
@@ -292,8 +291,8 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
       [head, big, unitText] = ['Distance', num(dist(year.dist) * k), metric ? 'kilometres' : 'miles'];
       line = laps >= 1 ? `${(Math.floor(laps * 10) / 10).toFixed(1)} times around the Earth` : `Farther than ${hop.a} to ${hop.b}`;
     } else if (b.stat === 'climb') {
-      drawClimb(kit, year.gain, u); const [name, h] = peakFor(year.gain);
-      [head, big, unitText, line] = ['Climbing', num(climb(year.gain) * k), metric ? 'metres up' : 'feet up', times(year.gain / h, name)];
+      drawClimb(kit, year.gain, u);
+      [head, big, unitText, line] = ['Climbing', num(climb(year.gain) * k), metric ? 'metres up' : 'feet up', timesUp(year.gain)];
     } else if (b.stat === 'time') {
       drawTime(kit, tl.acts, u); const m = monthHours(tl.acts), d = year.moving / 86400;
       [head, big, unitText] = ['Time', num(year.moving / 3600 * k), 'hours moving'];
@@ -307,8 +306,6 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
     faded(easeOut(u / .1), () => { const size = 236, w = text(big, L - 4, 1390, size, { w: 800, color: T.fresh, max: 560 }); text(unitText, L + w + 16, 1390, 92, { max: R - L - w - 16 }); });
     faded((u - .5) / .12, () => text(line, L, 1488, 62, { w: 600, max: R - L }));
   }
-
-  const cuts = [FILM.intro, ...tl.beats.map(b => b.t1).filter(x => x < FILM.finale - .01), FILM.finale, FILM.teaser];
 
   function draw(t) {
     metric = s.units === 'km'; dU = metric ? 'km' : 'mi'; cU = metric ? 'm' : 'ft';
@@ -332,13 +329,16 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
       else if (b?.kind === 'race') {
         const hit = t - b.slam - .2, shake = hit > 0 ? Math.exp(-hit * 11) * 20 : 0;
         ctx.save(); ctx.translate(Math.sin(t * 91) * shake, Math.cos(t * 77) * shake);
-        if (set) terrainShot(set, t, { az: -.7 + i * .8 + u * .5, pitch: lerp(.95, .62, easeOut(u * 1.6)), d: lerp(36, 22, easeOut(u * 1.8)), up: 330, dim: own ? 1.25 : .5 });
+        if (set) terrainShot(set, t, { az: -.7 + i * .8 + u * .5, pitch: lerp(.95, .62, easeOut(u * 1.6)), d: lerp(26, 22, easeOut(u * 1.8)), up: 330, dim: own ? 1.25 : .5 });
         else globeShot(t, .25, 40 - t * 6);
         ctx.restore(); scrim(1000, 1700, .7); header(1, .8, true, placeName(b.race.place));
         if (hit > 0) { ctx.globalAlpha = Math.exp(-hit * 16) * .5; ctx.fillStyle = T.light ? '#ffffff' : T.paper; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
         bib(b, t);
       } else {
-        if (set) terrainShot(set, t, { az: -.35 + (t - 3) * 1.65 / FILM.length, pitch: lerp(.98, .8, easeOut(u)), d: lerp(22.5, 20, easeOut(u)), dim: 1.3, labels: smooth(.15, .4, t - b.t0) });
+        // A straight cut lands with a small push in. If the last shot showed the same hills, look from another side.
+        let run = 0; while (b && tl.beats[i - 1 - run]?.kind === 'build' && tl.beats[i - 1 - run].place === b.place) run++;
+        const turn = run % 2 ? 1.3 : 0, push = b ? 1 + .09 * Math.exp(-(t - b.t0) * 9) : 1;
+        if (set) terrainShot(set, t, { az: -.35 + turn + (t - 3) * 1.65 / FILM.length, pitch: lerp(.98, .8, easeOut(u)), d: lerp(22.5, 20, easeOut(u)) * push, dim: 1.3, labels: smooth(.15, .4, t - b.t0) });
         else globeShot(t, .25, 40 - t * 6);
         header(1, .8, true, placeName(b?.place)); hud(t);
       }
@@ -351,8 +351,7 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
       const rows = [['distance', num(dist(q.dist) * n), metric ? 'kilometres' : 'miles'], ['climb', num(climb(q.gain) * n), metric ? 'metres climbed' : 'feet climbed'], ['time', num(q.moving / 3600 * n), 'hours moving']];
       rows.sort((a, b) => (b[0] === lead) - (a[0] === lead)); // whatever the film shows off comes first
       rows.forEach(([, v, unit], i) => row([1118, 1284, 1424][i], v, unit, i ? 150 : 236, i ? T.paper : T.fresh, i * .25));
-      const ev = q.gain / 8849;
-      faded((t - FILM.finale - .9) / .25, () => text(tl.rule.stats.includes('days') ? `${num(q.n)} activities on ${num(days.active)} days` : q.gain < 300 || tl.rule.stats.includes('climb') ? `${num(q.n)} activities` : ev >= .5 ? `${num(q.n)} activities. Everest, ${ev.toFixed(1)} times.` : `${num(q.n)} activities. The Eiffel Tower, ${num(q.gain / 330)} times.`, L, 1512, 52, { w: 600, max: R - L }));
+      faded((t - FILM.finale - .9) / .25, () => text(tl.rule.stats.includes('days') ? `${num(q.n)} activities on ${num(days.active)} days` : q.gain < 660 || tl.rule.stats.includes('climb') ? `${num(q.n)} activities` : `${num(q.n)} activities. ${timesUp(q.gain)}`, L, 1512, 52, { w: 600, max: R - L }));
     } else {
       const u = (t - FILM.teaser) / (FILM.length - FILM.teaser), set = sets.get(tl.home), rise = easeOut(u * 2.2);
       sky(T.dawn, [0, .24, .42, .56]);
@@ -367,7 +366,7 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
         text(r.name, x + (r.when ? 200 : 0), y, size, { w: 600, max: R - x - (r.when ? 200 : 0) });
       }); });
     }
-    for (const [i, c] of cuts.entries()) {
+    for (const [i, c] of tl.wipes.entries()) {
       const half = c === FILM.intro ? .4 : .2, p = (t - c) / half;
       if (Math.abs(p) < 1) { wipeMat.uniforms.p.value = p; wipeMat.uniforms.seed.value = i * 3.7; paint3d(wipeScene); }
     }

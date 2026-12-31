@@ -88,7 +88,9 @@ export function buildTimeline(acts, raceIds, skip, { length = 30, focus = [] } =
     } else Object.assign(beat, { place, from, date, stat });
     beats.push(beat); t += len;
   }
-  return { acts, places, home, races, beats, time, rule, away: places.filter(p => p.away >= AWAY) };
+  // The contour wipe means "somewhere new": the first landing, each flight, and next year. Every other cut is straight.
+  const wipes = [...new Set([time.intro, ...beats.filter(b => b.kind === 'arrive').map(b => b.t0), time.teaser])];
+  return { acts, places, home, races, beats, time, rule, wipes, away: places.filter(p => p.away >= AWAY) };
 }
 
 export function totalsAt(acts, t) {

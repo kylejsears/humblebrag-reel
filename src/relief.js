@@ -83,7 +83,40 @@ function findSea(H, fr) {
     const k = stack.pop(), i = k % N;
     for (const m of [i ? k - 1 : -1, i < N - 1 ? k + 1 : -1, k - N, k + N]) if (m >= 0 && m < N * N && !sea[m] && H[m] <= 0) { sea[m] = 1; stack.push(m); }
   }
+  // The data ripples by a metre or so beside the shore, which would paint stripes of land in the water.
+  // So let the sea run up to 16 cells over ground under 1 m, then fill gaps up to 8 cells wide if they're under 2 m.
+  let edge = []; for (let k = 0; k < sea.length; k++) if (sea[k]) edge.push(k);
+  for (let step = 0; step < 16 && edge.length; step++) {
+    const more = [];
+    for (const k of edge) { const i = k % N; for (const m of [i ? k - 1 : -1, i < N - 1 ? k + 1 : -1, k - N, k + N]) if (m >= 0 && m < N * N && !sea[m] && H[m] < 1) { sea[m] = 1; more.push(m); } }
+    edge = more;
+  }
+  const wide = spread(sea, 4, 1), full = spread(wide, 4, 0);
+  for (let k = 0; k < sea.length; k++) if (full[k] && H[k] < 2) sea[k] = 1;
   return sea;
+}
+/** Grows (v = 1) or shrinks (v = 0) a mask by r cells: a cell becomes v if any cell within r is v. */
+export function spread(A, r, v, n = N) {
+  let from = A;
+  for (const [step, other] of [[1, n], [n, 1]]) {
+    const to = new Uint8Array(n * n).fill(1 - v);
+    for (let a = 0; a < n; a++) for (let b = 0, last = -1e9, next = 0; b < n; b++) {
+      while (next < n && next <= b + r) { if (from[a * other + next * step] === v) last = next; next++; }
+      if (last >= b - r) to[a * other + b * step] = v;
+    }
+    from = to;
+  }
+  return from;
+}
+/** Softens a mask, so a shoreline is a line and not a staircase. */
+function soften(A) {
+  let from = Float32Array.from(A);
+  for (let pass = 0; pass < 2; pass++) for (const s of [1, N]) {
+    const to = new Float32Array(N * N);
+    for (let k = 0; k < N * N; k++) { const c = s === 1 ? k % N : k / N | 0; to[k] = (from[c ? k - s : k] + 2 * from[k] + from[c < N - 1 ? k + s : k]) / 4; }
+    from = to;
+  }
+  return from;
 }
 
 const rgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
@@ -99,7 +132,7 @@ export function relief({ fr, grid, tiles, theme }) {
   const { H, ok } = heights(fr, grid, tiles);
   const sea = findSea(H, fr);
   for (let k = 0; k < H.length; k++) if (sea[k]) H[k] = 0;
-  const sorted = Float32Array.from(H).sort(), lo = sorted[Math.floor(N * N * .02)], hi = sorted[Math.floor(N * N * .98)];
+  const water = soften(sea), sorted = Float32Array.from(H).sort(), lo = sorted[Math.floor(N * N * .02)], hi = sorted[Math.floor(N * N * .98)];
   const base = sorted[0], relief = Math.max(1, hi - lo);
   // Exaggerate height so hills read as hills on a phone. Big mountains get little or none.
   const exaggeration = clamp(.13 / (relief / fr.metres), 1, 5), k = exaggeration * SIZE / fr.metres;
@@ -124,7 +157,7 @@ export function relief({ fr, grid, tiles, theme }) {
   const px = new Uint8Array(TEX * TEX * 4);
   const e = 1.2;
   for (let j = 0; j < TEX; j++) for (let i = 0; i < TEX; i++) {
-    const x = i / (TEX - 1) * (N - 1), y = j / (TEX - 1) * (N - 1), h = bil(H, x, y), wet = bil(sea, x, y);
+    const x = i / (TEX - 1) * (N - 1), y = j / (TEX - 1) * (N - 1), h = bil(H, x, y), wet = bil(water, x, y);
     const xa = Math.max(0, x - e), xb = Math.min(N - 1, x + e), ya = Math.max(0, y - e), yb = Math.min(N - 1, y + e);
     const dx = (bil(Z, xb, y) - bil(Z, xa, y)) / ((xb - xa) * cell), dy = (bil(Z, x, yb) - bil(Z, x, ya)) / ((yb - ya) * cell);
     const inv = 1 / Math.hypot(dx, dy, 1), slope = clamp((-dx * -.68 + -dy * -.5 + .54) * inv), sun = slope * lerp(.25, 1, bil(lit, x, y));

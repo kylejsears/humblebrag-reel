@@ -13,6 +13,8 @@ You don't need to know how to code. You need a free GitHub account and an AI ass
 2. Under **Branch**, choose **main**, then **Save**.
 3. Wait a couple of minutes. Your version will be at `https://YOUR-USERNAME.github.io/humblebrag-reel/`.
 
+If you'll share the link, ask your AI to change the web address in the `og:` lines of `index.html` to yours. Those lines set the picture and title that appear with the link.
+
 ## 3. Ask an AI for the change
 
 **If your assistant can edit GitHub projects** (Claude Code, Codex, Copilot and others), connect it to your copy and say what you want in plain words. It will find the project's instructions by itself.

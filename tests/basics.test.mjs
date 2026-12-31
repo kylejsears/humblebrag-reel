@@ -4,7 +4,8 @@ import { parseCsv, readActivities, prepareTracks, looksLikeRace } from '../src/s
 import { readGpx, readTcx } from '../src/tracks.js';
 import { buildTimeline, totalsAt } from '../src/timeline.js';
 import { TIMES, LENGTHS, FOCUS, recipe, factsOf, check } from '../src/rules.js';
-import { dayStats, longestHop, peakFor } from '../src/spotlight.js';
+import { dayStats, longestHop, peakFor, timesUp } from '../src/spotlight.js';
+import { spread } from '../src/relief.js';
 import { sampleData } from '../src/sample.js';
 import { metres } from '../src/geo.js';
 import { ridgeHeights } from '../src/ridge.js';
@@ -134,4 +135,17 @@ test('the rules refuse what a year cannot fill', () => {
 test('comparisons are true', () => {
   const h = longestHop(4e6); assert.ok(h.m <= 4e6); assert.equal(longestHop(1000), null); assert.equal(peakFor(20000)[0], 'Everest'); assert.equal(peakFor(5000)[0], 'Ben Nevis');
   const on = (...d) => d.map(x => ({ date: new Date(2026, 2, x) })); assert.deepEqual(dayStats(on(1, 2, 2, 3, 7, 8)), { active: 5, streak: 3 });
+});
+test('climbing comparisons round down', () => {
+  assert.equal(timesUp(8849 * 11.9), '11 times up Everest'); assert.equal(timesUp(8849 * 2), '2 times up Everest'); assert.equal(timesUp(17000), '3 times up Mont Blanc');
+});
+test('the contour wipe is only for somewhere new', () => {
+  const a = sample(), tl = buildTimeline(a, raceIds(a), new Set(), { length: 30, focus: [] }), trips = tl.beats.filter(b => b.kind === 'arrive');
+  assert.ok(trips.length); assert.ok(trips.every(b => tl.wipes.includes(b.t0))); assert.ok(tl.wipes.length <= trips.length + 2); assert.ok(tl.beats.some(b => !tl.wipes.includes(b.t0)));
+});
+test('narrow stripes in the sea are filled, real land is not', () => {
+  const n = 40, sea = new Uint8Array(n * n).fill(1), at = (x, y) => y * n + x;
+  for (let y = 0; y < n; y++) { sea[at(6, y)] = sea[at(7, y)] = 0; for (let x = 20; x < 40; x++) sea[at(x, y)] = 0; }
+  const full = spread(spread(sea, 4, 1, n), 4, 0, n);
+  assert.equal(full[at(6, 20)], 1); assert.equal(full[at(19, 20)], 1); assert.equal(full[at(21, 20)], 0); assert.equal(full[at(35, 20)], 0);
 });

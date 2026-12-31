@@ -210,6 +210,12 @@ legend { font-size: 20px; line-height: 24px; margin-bottom: 12px; }
 .pick .when, .place .when { font: 700 20px/24px var(--cond); color: var(--fresh); }
 .pick .what { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pick .far, .place .far { color: var(--soft); font-variant-numeric: tabular-nums; }
+.fold summary { display: flex; align-items: center; gap: 12px; min-height: 44px; cursor: pointer; list-style: none; }
+.fold summary::-webkit-details-marker { display: none; }
+.fold summary .note { margin-left: auto; }
+.fold summary svg { width: 20px; fill: none; stroke: var(--soft); stroke-width: 1.5; transition: transform .2s var(--ease); }
+.fold[open] summary svg { transform: rotate(180deg); }
+.fold > .note { margin: 4px 0 16px; }
 .field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 select, .plan input { font: 400 16px/24px Barlow, sans-serif; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--paper); }
 .field select { flex: 1; min-width: 0; width: 100%; }
@@ -232,15 +238,32 @@ select, .plan input { font: 400 16px/24px Barlow, sans-serif; min-height: 44px; 
   .app { grid-template-columns: minmax(0, 1fr); gap: 0; padding: 0 20px; }
   .panel { padding-top: 24px; min-height: 0; }
   .swatches { grid-template-columns: repeat(4, 1fr); }
+  /* Everything you tap is at least 44px tall. */
+  .text { min-height: 44px; }
+  .seg span { padding: 12px 16px; }
+  .chips span { padding: 9px 16px; }
+  .sheet input { height: 44px; }
+  .sheet .rtime { height: 68px; }
+  .sheet .strip { padding: 0; }
+  .bib { gap: 0; }
   .place { grid-template-columns: 48px minmax(0, 1fr) 76px; }
   .place .far { display: none; }
-  /* On the landing page the film comes after the actions, then the how-to, then the footer. */
+  /* On the landing page: headline, film, button, then the explaining. The film is sized so the button fits on the first screen. */
   [data-view=landing] .app { display: flex; flex-direction: column; gap: 20px; padding-top: 24px; }
   [data-view=landing] :is(.panel, #landing) { display: contents; }
-  [data-view=landing] .stage { order: 1; align-self: center; }
-  [data-view=landing] .howto { order: 2; }
-  [data-view=landing] footer { order: 3; margin: 24px 0; }
   .stage { position: static; width: 100%; max-width: 420px; justify-self: center; padding: 16px 0; }
+  [data-view=landing] .stage { order: 1; align-self: center; position: relative; width: calc(clamp(260px, 42svh, 420px) * 9 / 16); padding: 0; }
+  [data-view=landing] #drop { order: 2; padding: 12px; }
+  [data-view=landing] .lead { order: 3; }
+  [data-view=landing] #landing > .row { order: 4; }
+  [data-view=landing] #landing > .note { order: 5; }
+  [data-view=landing] .howto { order: 6; }
+  [data-view=landing] footer { order: 7; margin: 24px 0; }
+  /* The film is small here, so only its play button shows, in the corner. */
+  [data-view=landing] :is(.ridge, .caption) { display: none; }
+  [data-view=landing] .transport { position: absolute; right: 8px; bottom: 8px; display: block; }
+  [data-view=landing] .frame:has(#playSample:not([hidden])) ~ .transport { display: none; }
+  [data-view=landing] #playSample { bottom: 16px; padding: 0 12px; font-size: 14px; }
   /* While you type, the film shrinks and stays in view so you can see the change. */
   .mini .stage { position: sticky; z-index: 1; max-width: none; background: var(--ink); grid-template-columns: 124px 1fr; grid-template-rows: 1fr auto auto; gap: 8px 16px; border-bottom: 1px solid var(--line); }
   .mini .frame { grid-row: 1 / 4; }

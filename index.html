@@ -7,6 +7,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Humblebrag: your year of activity as a short video</title>
 <meta name="description" content="Drop in your Strava or Apple Health export and get a vertical film of your year, 20 seconds to a minute long, with real 3D mountains. Free, and your data stays on your device.">
+<!-- What a link looks like when it's shared. Previews need the full address, so change it in your own copy. -->
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Humblebrag">
+<meta property="og:title" content="The highlight reel your group chat didn't ask for">
+<meta property="og:description" content="Turn your Strava or Apple Health export into a short film of your year, with real 3D mountains. Free, and your data stays on your device.">
+<meta property="og:url" content="https://humblebrag.kylejsears.com/">
+<meta property="og:image" content="https://humblebrag.kylejsears.com/assets/share.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="A frame from the film: a race route over 3D mountains with the finish time on a race bib">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a1218'/%3E%3Cpath d='M3 25 12 9l5 8 3-4 9 12z' fill='%23ffd84d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -112,6 +123,14 @@
       <p class="note" id="cut" role="status"></p>
     </div>
 
+    <section aria-labelledby="racesTitle">
+      <div class="between"><h2 id="racesTitle">Races</h2><p id="raceCount" class="note"></p></div>
+      <p class="note" id="raceHint"></p>
+      <div id="races" class="bibs"></div>
+      <div id="suggest" class="rows"></div>
+      <label class="field"><span>Add another activity</span> <select id="addRace"></select></label>
+    </section>
+
     <div class="look">
       <fieldset>
         <legend>Colours</legend>
@@ -126,24 +145,20 @@
       </fieldset>
     </div>
 
-    <section aria-labelledby="racesTitle">
-      <div class="between"><h2 id="racesTitle">Races</h2><p id="raceCount" class="note"></p></div>
-      <p class="note" id="raceHint"></p>
-      <div id="races" class="bibs"></div>
-      <div id="suggest" class="rows"></div>
-      <label class="field"><span>Add another activity</span> <select id="addRace"></select></label>
-    </section>
-
     <section aria-labelledby="placesTitle" id="placesPart" hidden>
-      <div class="between"><h2 id="placesTitle">Places</h2><p id="placeCount" class="note"></p></div>
+      <details class="fold" open>
+      <summary><h2 id="placesTitle">Places</h2><span id="placeCount" class="note"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
       <p class="note">Named after the nearest town. Type over a name to change it, or leave out a trip you'd rather keep to yourself.</p>
       <div id="places" class="rows"></div>
+      </details>
     </section>
 
     <section aria-labelledby="nextTitle" data-seek="29" id="nextPart">
-      <h2 id="nextTitle">Next year</h2>
+      <details class="fold" open>
+      <summary><h2 id="nextTitle">Next year</h2><span id="nextCount" class="note"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
       <p class="note">The film ends on what's coming up. Leave it empty if you're keeping it quiet.</p>
       <div id="next" class="rows"></div>
+      </details>
     </section>
 
     <label class="check"><input type="checkbox" id="privacy" checked> <span><b>Hide where I live</b><span class="note">Leaves a blank circle around places you often start or finish, trims the ends off every route except featured races, and doesn't name your home town.</span></span></label>
