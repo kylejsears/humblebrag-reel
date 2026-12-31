@@ -47,6 +47,8 @@ export async function openZip(blob) {
       const read = async () => { const raw = new Uint8Array(await (await part()).arrayBuffer()); return method === 0 ? raw : inflateSync(raw); };
       // For files too big to hold in memory (Apple Health's main file).
       read.stream = async (onProgress = () => {}) => { const s = counted(await part(), onProgress); return method === 0 ? s : s.pipeThrough(new DecompressionStream('deflate-raw')); };
+      // For a zip inside the zip (Garmin). Stored ones are read in place, without a copy.
+      read.blob = async () => method === 0 ? part() : new Response(await read.stream()).blob();
       out.set(name, read);
     }
     p += 46 + nl + xl + cl;
@@ -59,6 +61,7 @@ export function openFileList(files) {
   for (const f of files) {
     const read = async () => new Uint8Array(await f.arrayBuffer());
     read.stream = async (onProgress = () => {}) => counted(f, onProgress);
+    read.blob = async () => f;
     out.set(f.webkitRelativePath || f.relPath || f.name, read);
   }
   return out;

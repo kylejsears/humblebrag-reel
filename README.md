@@ -1,6 +1,6 @@
 # Humblebrag
 
-**Drop in your Strava or Apple Health export. Get a highlight reel your group chat didn't ask for.**
+**Drop in your Strava, Garmin or Apple Health export. Get a highlight reel your group chat didn't ask for.**
 
 ### [▶ Open Humblebrag](https://humblebrag.kylejsears.com/)
 
@@ -10,13 +10,17 @@ That link is it. It's a web page. No install, no account, free and open source.
 
 ## Make your film
 
-**1. Get your data.** Export from Strava or Apple Health, whichever you have.
+**1. Get your data.** Export from Strava, Garmin or Apple Health, whichever you have.
 
 *From Strava:* In a web browser (not the app), sign in at [strava.com/account](https://www.strava.com/account). Under "Download or Delete Your Account", choose **Get Started**, then **Request download**. You are not deleting anything. Strava emails you a link, which can take a few hours.
 
-> **December 2026:** some people's Strava download links are failing with an "AWS Access Key" error. That's a problem at Strava's end. Try again later, or use Apple Health.
+> **December 2026:** some people's Strava download links are failing with an "AWS Access Key" error. That's a problem at Strava's end. Try again later, or use Garmin or Apple Health.
 
-*From Apple Health (best with an Apple Watch):* on your iPhone, open **Health**, tap your picture, scroll down and tap **Export All Health Data**. Send the file to your computer. Garmin and some other watches don't pass their maps to Apple Health, so for those use Strava.
+*From Garmin:* In a web browser (not the app), sign in at [garmin.com/account/datamanagement](https://www.garmin.com/account/datamanagement/). Choose **Export Your Data**, then **Request Data Export**. Stay away from anything about deleting your data or account. Garmin emails you a link, often in a day or two, though it can take up to 30 days. Don't unzip the file.
+
+> **Can't wait for Garmin?** In Garmin Connect in a web browser, open an activity, choose the gear, then **Export Original** (it may say Export File). Do that for each activity you want, and drop all those files on the page together.
+
+*From Apple Health (best with an Apple Watch):* on your iPhone, open **Health**, tap your picture, scroll down and tap **Export All Health Data**. Send the file to your computer. Garmin and some other watches don't pass their maps to Apple Health, so for those use Strava or the Garmin steps above.
 
 **2. Open [Humblebrag](https://humblebrag.kylejsears.com/)** and drop in the file. For the best experience, use a computer.
 
@@ -29,7 +33,7 @@ No file yet? Choose **Try it with a made-up athlete** on the page.
 ## Is my data safe?
 
 - Your activities are read on your own device. They are never uploaded, and nobody running this project can see them.
-- An Apple Health export holds your full medical history, not just workouts. The page skips past everything except workouts. Don't send that file to anyone, including an AI assistant, your private health data is in it.
+- An Apple Health export holds your full medical history, not just workouts, and a Garmin export holds sleep, heart rate and other health records. The page skips past everything except workouts. Don't send those files to anyone, including an AI assistant, your private health data is in them.
 - **Hide where I live** is on by default. It leaves a blank circle around places you often start or finish, and trims both ends of every route. The film then calls your home area "Home" and never names the town, unless you type a name yourself. Places you travelled to are named, so leave out any you'd rather keep to yourself.
 - **Featured races keep their full ends.** If a race starts at your door, don't feature it.
 - To draw the mountains, the page downloads public elevation maps from Amazon's servers. Amazon can see which general areas were requested, but not your routes.
@@ -39,11 +43,11 @@ No file yet? Choose **Try it with a made-up athlete** on the page.
 
 | What you see | What to do |
 |---|---|
-| "That file isn't a complete zip" | Get a fresh copy from Strava's email or your iPhone. Don't open it first. |
+| "That file isn't a complete zip" | Get a fresh copy from the email Strava or Garmin sent you, or from your iPhone. Don't open it first. |
 | Your Mac turned the zip into a folder | Choose **It's a folder, not a zip** and pick that folder. |
 | The land is flat | The mountain maps didn't download. Turn off any ad blocker for the page, then choose **Try again** under the film. |
 | "This browser can't save video" | Use an up-to-date Chrome, Edge or Safari on a computer. |
-| Apple Health shows workouts but no routes | Your watch or app doesn't share maps with Apple Health. Use Strava instead. |
+| Apple Health shows workouts but no routes | Your watch or app doesn't share maps with Apple Health. Use Strava or Garmin instead. |
 | A race is missing | Use **Add another activity** under the race bibs. |
 | The finish time looks wrong | Your watch may have kept running after the line. Type your official time over it. |
 | Saving is slow | Keep the tab open and in front. Older computers take several minutes. |
@@ -60,4 +64,4 @@ You can make your own version with different colours, wording or timing, even if
 
 You're on GitHub, a site where people share the inner workings of software. Everything listed above this text is the source code. You don't need any of it to make a film.
 
-Free to use, change and share under the [MIT licence](LICENSE). [Credits](CREDITS.md). Not affiliated with or endorsed by Strava.
+Free to use, change and share under the [MIT licence](LICENSE). [Credits](CREDITS.md). Not affiliated with or endorsed by Strava, Garmin or Apple.

@@ -35,9 +35,12 @@ const RACE_WORDS = /\b(race|marathon|half marathon|ultra|spartan|hyrox|triathlon
 const NOT_RACE = /\b(training|train|prep|recovery|shake ?out|warm ?up|cool ?down|pace|workout|simulation|practice|recon|week|block|easy|long run)\b/i;
 export const looksLikeRace = name => RACE_WORDS.test(name) && !NOT_RACE.test(name);
 
+const CSV = /(^|\/)activities\.csv$/i;
+export const hasActivitiesCsv = files => [...files.keys()].some(k => CSV.test(k));
+
 /** Reads activities.csv only. Fast; no GPS yet. */
 export async function readActivities(files) {
-  const csvPath = [...files.keys()].filter(k => /(^|\/)activities\.csv$/i.test(k)).sort((a, b) => a.length - b.length)[0];
+  const csvPath = [...files.keys()].filter(k => CSV.test(k)).sort((a, b) => a.length - b.length)[0];
   if (!csvPath) throw new Error('NO_ACTIVITIES');
   const root = csvPath.slice(0, -'activities.csv'.length);
   const rows = parseCsv(new TextDecoder().decode(await files.get(csvPath)()).replace(/^\ufeff/, ''));

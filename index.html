@@ -6,12 +6,12 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src blob:; worker-src 'self' blob:; connect-src https://s3.amazonaws.com/elevation-tiles-prod/; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Humblebrag: your year of activity as a short video</title>
-<meta name="description" content="Drop in your Strava or Apple Health export and get a vertical film of your year, 20 seconds to a minute long, with real 3D mountains. Free, and your data stays on your device.">
+<meta name="description" content="Drop in your Strava, Garmin or Apple Health export and get a vertical film of your year, 20 seconds to a minute long, with real 3D mountains. Free, and your data stays on your device.">
 <!-- What a link looks like when it's shared. Previews need the full address, so change it in your own copy. -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Humblebrag">
 <meta property="og:title" content="The highlight reel your group chat didn't ask for">
-<meta property="og:description" content="Turn your Strava or Apple Health export into a short film of your year, with real 3D mountains. Free, and your data stays on your device.">
+<meta property="og:description" content="Turn your Strava, Garmin or Apple Health export into a short film of your year, with real 3D mountains. Free, and your data stays on your device.">
 <meta property="og:url" content="https://humblebrag.kylejsears.com/">
 <meta property="og:image" content="https://humblebrag.kylejsears.com/assets/share.jpg">
 <meta property="og:image:width" content="1200">
@@ -60,10 +60,10 @@
 
   <div id="landing">
     <h1>The highlight reel your group chat didn't ask for</h1>
-    <p class="lead">Feed it your Strava or Apple Health export. Get your year as a vertical video with real 3D mountains, 20 seconds to a minute long.</p>
+    <p class="lead">Feed it your Strava, Garmin or Apple Health export. Get your year as a vertical video with real 3D mountains, 20 seconds to a minute long.</p>
 
     <label id="drop" for="zip">
-      <input id="zip" type="file" accept=".zip,application/zip">
+      <input id="zip" type="file" accept=".zip,application/zip,.fit" multiple>
       <span class="button">Choose your export</span>
       <span class="hint">or drop the .zip anywhere on this page</span>
     </label>
@@ -72,13 +72,14 @@
       <button type="button" class="text" id="pickFolder">It's a folder, not a zip</button>
     </p>
     <input id="folder" type="file" webkitdirectory hidden>
-    <p class="note">Your file is read on this device and never uploaded. From Apple Health, only workouts are used. To draw the mountains, the page downloads public elevation maps for the places you were active.</p>
+    <p class="note">Your file is read on this device and never uploaded. From Garmin and Apple Health, only workouts are used. To draw the mountains, the page downloads public elevation maps for the places you were active.</p>
 
     <section class="howto" aria-labelledby="howtoTitle">
       <div class="between">
         <h2 id="howtoTitle">No export yet?</h2>
         <div class="seg" role="radiogroup" aria-label="Where your activities are">
           <label><input type="radio" name="source" value="strava" checked><span>Strava</span></label>
+          <label><input type="radio" name="source" value="garmin"><span>Garmin</span></label>
           <label><input type="radio" name="source" value="apple"><span>Apple Health</span></label>
         </div>
       </div>
@@ -89,6 +90,15 @@
         <li>Wait for the email from Strava. It can take a few hours.</li>
         <li>Download the file from the email, then bring it back here.</li>
       </ol>
+      <div id="howGarmin" hidden>
+        <ol>
+          <li>In a web browser (not the Garmin Connect app), sign in at <a href="https://www.garmin.com/account/datamanagement/" target="_blank" rel="noopener">garmin.com/account/datamanagement</a>.</li>
+          <li>Choose <b>Export Your Data</b>, then <b>Request Data Export</b>. Stay away from anything about deleting your data or account.</li>
+          <li>Wait for the email from Garmin. It often takes a day or two, and can take up to 30 days.</li>
+          <li>Download the file from the email, then bring it back here. Don't open or unzip it.</li>
+        </ol>
+        <p class="note">Can't wait? In Garmin Connect in a web browser, open an activity, choose the gear, then <b>Export Original</b> (it may say Export File). Do that for each activity you want, then bring all those files here together.</p>
+      </div>
       <div id="howApple" hidden>
         <ol>
           <li>On your iPhone, open the <b>Health</b> app and tap your picture or initials at the top.</li>
@@ -96,7 +106,7 @@
           <li>Send the file to your computer with AirDrop, or save it to Files.</li>
           <li>Bring it back here.</li>
         </ol>
-        <p class="note">This works best with an Apple Watch. Some brands, Garmin among them, send workouts to Apple Health without the map, and then there is no route to draw.</p>
+        <p class="note">This works best with an Apple Watch. Some brands, Garmin among them, send workouts to Apple Health without the map, and then there is no route to draw. For a Garmin watch, use the Garmin steps instead.</p>
       </div>
     </section>
   </div>
@@ -181,7 +191,7 @@
     <p class="made">Made by <a href="https://www.kylejsears.com" target="_blank" rel="noopener">Kyle J Sears</a> with <a href="https://claude.com" target="_blank" rel="noopener">Claude</a></p>
     <a class="quiet repo" href="https://github.com/kylejsears/humblebrag-reel" target="_blank" rel="noopener"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27s1.36.09 2 .27c1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.01 8.01 0 0 0 16 8c0-4.42-3.58-8-8-8z"/></svg>View on GitHub</a>
   </div>
-  <p>Free and open source under the <a href="https://github.com/kylejsears/humblebrag-reel/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a>. Not affiliated with Strava or Apple.</p>
+  <p>Free and open source under the <a href="https://github.com/kylejsears/humblebrag-reel/blob/main/LICENSE" target="_blank" rel="noopener">MIT licence</a>. Not affiliated with Strava, Garmin or Apple.</p>
   <p>Terrain from <a href="https://registry.opendata.aws/terrain-tiles/" target="_blank" rel="noopener">Terrain Tiles</a>, coastlines and towns from <a href="https://www.naturalearthdata.com/" target="_blank" rel="noopener">Natural Earth</a>. <a href="https://github.com/kylejsears/humblebrag-reel/blob/main/CREDITS.md" target="_blank" rel="noopener">Full credits</a></p>
 </footer>
 </main>

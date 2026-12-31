@@ -1,6 +1,6 @@
 # Instructions for AI assistants
 
-Humblebrag is a static web page that turns a Strava bulk export or an Apple Health export into a 1080x1920 MP4, 20 to 60 seconds long. Live at https://humblebrag.kylejsears.com/
+Humblebrag is a static web page that turns a Strava bulk export, a Garmin account export or an Apple Health export into a 1080x1920 MP4, 20 to 60 seconds long. Live at https://humblebrag.kylejsears.com/
 
 ## Who you're probably helping
 
@@ -8,8 +8,9 @@ Someone who has never used GitHub or a terminal. So:
 
 - **To make a film they only need the live page.** Don't have them clone, install or run anything.
 - Give one step at a time, in plain words. Say what they will see on screen.
-- Don't ask them to upload their Strava or Apple Health export or paste GPS data. Both reveal their home, and Apple's contains medical records.
+- Don't ask them to upload their Strava, Garmin or Apple Health export or paste GPS data. All reveal their home, and Garmin's and Apple's contain health records.
 - When guiding them on Strava, the button is "Request download". Account deletion is on the same page. Warn them.
+- On Garmin, it is "Export Your Data" on the Account Management page, in a browser. Deletion is there too. Warn them. The email can take days.
 - For a code change without file access, give the complete new file, not a diff.
 
 ## Rules for changes
@@ -18,7 +19,7 @@ Someone who has never used GitHub or a terminal. So:
 2. **"Hide where I live" stays on by default.** Don't weaken `prepareTracks()` in `src/strava.js`.
 3. **No build step.** `index.html` loads `src/*.js` directly as ES modules, and the host (Cloudflare, or GitHub Pages for copies) serves the folder as it is. Use relative paths. No CDN links: libraries live in `vendor/`.
 4. **`draw(t)` must depend only on `t`** and the film's inputs. No `Date.now()` or `Math.random()` while drawing. The preview and saved video rely on this.
-5. Never commit Strava exports, GPX/FIT/TCX files or finished videos.
+5. Never commit Strava, Garmin or Apple Health exports, GPX/FIT/TCX files or finished videos.
 6. Don't copy Strava's logo, name styling or orange, or another creator's design.
 
 ## Where things are
@@ -29,8 +30,9 @@ Someone who has never used GitHub or a terminal. So:
 | `src/main.js` | The four panels (landing, loading, edit, saved), live edits, rebuilds, error messages, `parseNext()` for next year's races |
 | `src/ridge.js` | The playback bar: the year as a ridge with a flag for each race |
 | `src/files.js` | Opens a zip (reads only needed parts, zip64 included) or an unzipped folder |
-| `src/tracks.js` | GPX, TCX and FIT readers |
+| `src/tracks.js` | GPX, TCX and FIT readers, and the totals inside a FIT file |
 | `src/strava.js` | `activities.csv`, race detection, **privacy trimming** |
+| `src/garmin.js` | Garmin export: opens the zips inside the zip, matches each activity's name and totals (`summarizedActivities.json`, in centimetres and milliseconds) to its FIT file by start time. Also takes loose FIT files. Garmin documents none of this, so find files by name or content, not folder |
 | `src/apple.js` | Apple Health export: streams the XML, keeps workouts only, removes duplicates |
 | `src/timeline.js` | What happens when: durations, trips, counters |
 | `src/rules.js` | **The rulebook:** what each length and emphasis allows. The editor and film both read it |

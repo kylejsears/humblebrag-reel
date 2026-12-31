@@ -8,4 +8,4 @@
 
 **Code libraries, in `vendor/` with their licences:** [three.js](https://threejs.org) (MIT), [Mediabunny](https://mediabunny.dev) (MPL-2.0, unmodified), [fflate](https://github.com/101arrowz/fflate) (MIT).
 
-Inspired by the year-in-sport reels athletes share each December. No code or artwork was taken from them. Strava is a trademark of Strava, Inc. Apple Health and Apple Watch are trademarks of Apple Inc. This project is not affiliated with either company.
+Inspired by the year-in-sport reels athletes share each December. No code or artwork was taken from them. Strava is a trademark of Strava, Inc. Garmin and Garmin Connect are trademarks of Garmin Ltd. or its subsidiaries. Apple Health and Apple Watch are trademarks of Apple Inc. This project is not affiliated with any of these companies.
