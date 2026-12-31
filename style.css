@@ -117,6 +117,9 @@ button:disabled { opacity: .45; cursor: default; }
 /* Landing */
 .wordmark { display: flex; align-items: center; gap: 8px; font: 800 28px/32px var(--cond); color: var(--fresh); }
 .wordmark svg { width: 32px; fill: currentColor; }
+.by { margin-left: 4px; padding-top: 4px; font: 400 15px/24px Barlow, sans-serif; color: var(--soft); }
+.by a { display: inline-block; text-decoration-color: var(--line); }
+.by a:hover { color: var(--paper); text-decoration-color: var(--fresh); }
 #landing, #saved, #edit { display: grid; gap: 24px; justify-items: start; }
 #drop { position: relative; display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; width: 100%; padding: 20px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); cursor: pointer; transition: background-color .15s var(--ease), border-color .15s var(--ease); }
 #drop:hover, .dragging #drop { border-color: var(--fresh); }
@@ -240,6 +243,7 @@ select, .plan input { font: 400 16px/24px Barlow, sans-serif; min-height: 44px; 
   .swatches { grid-template-columns: repeat(4, 1fr); }
   /* Everything you tap is at least 44px tall. */
   .text { min-height: 44px; }
+  .by a { padding: 10px 0; margin: -10px 0; }
   .seg span { padding: 12px 16px; }
   .chips span { padding: 9px 16px; }
   .sheet input { height: 44px; }
