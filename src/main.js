@@ -1,8 +1,9 @@
 // The web page: takes the export, builds the film straight away, then lets you edit beside it.
 // body[data-view] says which panel is showing: landing, loading, edit or saved.
 import { openZip, openFileList, filesFromDrop } from './files.js';
-import { readActivities, loadTracks, prepareTracks } from './strava.js';
+import { hasActivitiesCsv, readActivities, loadTracks, prepareTracks } from './strava.js';
 import { findHealthXml, readHealth } from './apple.js';
+import { isGarmin, readGarmin } from './garmin.js';
 import { createFilm, hms } from './film.js';
 import { saveVideo } from './export.js';
 import { sampleData } from './sample.js';
@@ -17,7 +18,7 @@ const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.crea
 const REPO = 'https://github.com/kylejsears/humblebrag-reel';
 const MAX_NEXT = 7;
 const S = {
-  all: [], acts: [], files: null, year: 0, apple: false, preset: {}, lastError: '',
+  all: [], acts: [], files: null, year: 0, from: '', preset: {}, lastError: '',
   on: new Set(), edits: new Map(), suggest: [], // featured race ids, the words on their bibs, and ones to offer
   length: 30, focus: [], added: new Set(), // the cut, and races picked by hand (they go first)
   home: '', places: new Map(), // the words for home, and {name, when, away, skip} for each place travelled to
@@ -26,8 +27,8 @@ const S = {
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, small = matchMedia('(max-width: 860px)');
 
 const MESSAGES = {
-  NOT_A_ZIP: 'That file isn\'t a complete zip. Get a fresh copy from Strava\'s email or your iPhone, then drop it here without opening it.',
-  NO_ACTIVITIES: 'There are no workouts in there. It needs to be the whole export from Strava\'s email, or the whole export.zip from the iPhone Health app.',
+  NOT_A_ZIP: 'That file isn\'t a complete zip. Get a fresh copy from the email Strava or Garmin sent you, or from your iPhone, then drop it here without opening it.',
+  NO_ACTIVITIES: 'There are no workouts in there. It needs to be the whole export from Strava\'s or Garmin\'s email, or the whole export.zip from the iPhone Health app.',
   BAD_DATES: 'The dates in this export couldn\'t be read, probably because Strava is set to another language. Switch Strava to English (bottom of strava.com), then request a new export.',
   NO_ENCODER: 'This browser can\'t save video. Open this page in an up-to-date Chrome, Edge or Safari on a computer. Your export will work there too.',
   NO_3D: 'This browser couldn\'t start 3D graphics. Close other tabs and reload, or open this page in Chrome on a computer.',
@@ -58,10 +59,13 @@ async function load(files) {
   if (S.loading || S.saving) return;
   const from = document.body.dataset.view; S.loading = true; job++; stop(); clearError(); view('loading'); $('playSample').hidden = true; busy('Opening your export');
   try {
-    const src = files.length === 1 && !files[0].webkitRelativePath && !files[0].relPath ? await openZip(files[0]) : openFileList(files);
-    const health = findHealthXml(src);
-    const acts = health ? await readHealth(src, health, p => busy('Finding your workouts. A big Health export can take a few minutes', p)) : await readActivities(src);
-    S.apple = !!health; S.preset = {}; ready(acts, src);
+    const single = files.length === 1 && !files[0].webkitRelativePath && !files[0].relPath && !/\.fit$/i.test(files[0].name);
+    let src = single ? await openZip(files[0]) : openFileList(files), acts;
+    const health = findHealthXml(src), from = health ? 'apple' : !hasActivitiesCsv(src) && isGarmin(src) ? 'garmin' : 'strava';
+    if (from === 'apple') acts = await readHealth(src, health, p => busy('Finding your workouts. A big Health export can take a few minutes', p));
+    else if (from === 'garmin') ({ acts, files: src } = await readGarmin(src, p => busy('Finding your activities. A big Garmin export can take a few minutes', p)));
+    else acts = await readActivities(src);
+    S.from = from; S.preset = {}; ready(acts, src);
     await useYear(); view('edit'); S.loading = false; await build({ at: 0, play: !calm });
   } catch (e) { building = false; busy(''); view(from); $('playSample').hidden = !!S.film; fail(e); } finally { S.loading = false; }
 }
@@ -71,12 +75,12 @@ const dragging = on => document.body.classList.toggle('dragging', on);
 for (const n of ['dragenter', 'dragover']) addEventListener(n, e => { e.preventDefault(); dragging(true); });
 for (const n of ['dragleave', 'drop']) addEventListener(n, e => { e.preventDefault(); dragging(false); });
 addEventListener('drop', async e => { const f = await filesFromDrop(e.dataTransfer); if (f.length) load(f); });
-for (const r of document.getElementsByName('source')) r.onchange = () => { const apple = r.value === 'apple'; $('howApple').hidden = !apple; $('howStrava').hidden = apple; };
+for (const r of document.getElementsByName('source')) r.onchange = () => { for (const [id, v] of [['howStrava', 'strava'], ['howGarmin', 'garmin'], ['howApple', 'apple']]) $(id).hidden = r.value !== v; };
 
 // The sample is loaded behind the landing page, so trying it only means showing the editor.
 async function sample() {
   const y = new Date().getFullYear() - (new Date().getMonth() < 6 ? 1 : 0), s = sampleData(y);
-  S.preset = s; S.apple = false; ready(s.acts, null); await useYear();
+  S.preset = s; S.from = ''; ready(s.acts, null); await useYear();
 }
 const playSample = () => { $('playSample').hidden = true; return build({ at: SAMPLE_START, play: true }); };
 $('playSample').onclick = playSample;
@@ -100,11 +104,11 @@ async function useYear() {
   if (S.files) bad = await loadTracks(S.acts, S.files, p => busy('Reading your routes', p));
   const gps = S.acts.filter(a => a.track).length;
   $('summary').textContent = `${S.acts.length} activities, ${gps} with a route to draw.` + (bad ? ` ${bad} route files couldn't be read and were skipped.` : '')
-    + (S.apple && !gps ? ' The app or watch that recorded these doesn\'t share its maps with Apple Health, so there is nothing to draw. Use a Strava export instead.' : '');
+    + (S.from === 'apple' && !gps ? ' The app or watch that recorded these doesn\'t share its maps with Apple Health, so there is nothing to draw. Use an export from Strava or Garmin Connect instead.' : '');
   const maybe = S.acts.filter(a => a.race);
   S.on = new Set(ranked(maybe).slice(0, recipe(60).maxRaces).map(a => a.id));
-  // Apple Health keeps no race names, so offer the year's biggest efforts to choose from.
-  S.suggest = [...maybe, ...S.apple ? S.acts.filter(a => !a.race).sort((a, b) => b.moving - a.moving).slice(0, 8).sort((a, b) => a.date - b.date) : []].map(a => a.id);
+  // Apple Health keeps no race names, and Garmin names most things "City Running", so offer the year's biggest efforts to choose from.
+  S.suggest = [...maybe, ...S.from === 'apple' || S.from === 'garmin' ? S.acts.filter(a => !a.race).sort((a, b) => b.moving - a.moving).slice(0, 8).sort((a, b) => a.date - b.date) : []].map(a => a.id);
   renderMix();
 }
 
@@ -162,7 +166,8 @@ function renderRaces() {
   $('races').replaceChildren(...on.map(bibCard));
   say($('raceCount'), `${on.length} of ${max}`);
   $('raceHint').textContent = on.length ? 'Type on a bib to fix a time or add your placing.' + (waiting.length ? ` This cut fits ${max} races, so the rest wait below. They move up if you leave one out or pick a longer film.` : full ? ' Leave one out to add another.' : '')
-    : S.apple ? 'Apple Health doesn\'t keep race names. These are your longest workouts. Add your races and type in their names.'
+    : S.from === 'apple' ? 'Apple Health doesn\'t keep race names. These are your longest workouts. Add your races and type in their names.'
+    : S.from === 'garmin' ? 'No races found by name or marked as a race in Garmin Connect. These are your longest activities. Add your races and type in their names.'
     : 'No races found by name. Add any activity below, or leave this empty.';
   const row = (a, cls, what, how, button) => { const e = el('div', { className: cls }, el('span', { className: 'when', textContent: day(a) }), el('span', { className: 'what', textContent: what }), el('span', { className: 'far', textContent: how }), el('button', { type: 'button', className: 'text', ...button })); e.dataset.id = a.id; return e; };
   $('suggest').replaceChildren(
@@ -371,7 +376,7 @@ function saved(blob) {
 $('keepEditing').onclick = () => view('edit');
 
 $('askAi').onclick = async () => {
-  const msg = `I'm using a free web page called Humblebrag that turns a Strava or Apple Health export into a video. I'm not technical, so please give me one simple step at a time.\n\nWhat I saw: ${$('errorText').textContent}\nTechnical detail: ${S.lastError}\nBrowser: ${navigator.userAgent}\n\nThe instructions for AI assistants are here: ${REPO}/blob/main/AGENTS.md`;
+  const msg = `I'm using a free web page called Humblebrag that turns a Strava, Garmin or Apple Health export into a video. I'm not technical, so please give me one simple step at a time.\n\nWhat I saw: ${$('errorText').textContent}\nTechnical detail: ${S.lastError}\nBrowser: ${navigator.userAgent}\n\nThe instructions for AI assistants are here: ${REPO}/blob/main/AGENTS.md`;
   try { await navigator.clipboard.writeText(msg); $('askAi').textContent = 'Copied. Paste it into your AI chat.'; } catch { prompt('Copy this message:', msg); }
 };
 
