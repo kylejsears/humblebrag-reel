@@ -18,8 +18,8 @@ Someone who has never used GitHub or a terminal. So:
 1. **No server, no uploads, no analytics.** Activity data must never leave the browser. The only network requests are for elevation tiles. The Content-Security-Policy in `index.html` enforces this, so don't loosen it.
 2. **"Hide where I live" stays on by default.** Don't weaken `prepareTracks()` in `src/strava.js`.
 3. **No build step.** `index.html` loads `src/*.js` directly as ES modules, and the host (Cloudflare, or GitHub Pages for copies) serves the folder as it is. Use relative paths. No CDN links: libraries live in `vendor/`.
-4. **`draw(t)` must depend only on `t`** and the film's inputs. No `Date.now()` or `Math.random()` while drawing. The preview and saved video rely on this.
-5. Never commit Strava, Garmin or Apple Health exports, GPX/FIT/TCX files or finished videos.
+4. **`draw(t)` must depend only on `t`**, the film's inputs and, over someone's own video, the clip's frame for `t`. No `Date.now()` or `Math.random()` while drawing. The preview and saved video rely on this.
+5. Never commit Strava, Garmin or Apple Health exports, GPX/FIT/TCX files, anyone's clips or finished videos.
 6. Don't copy Strava's logo, name styling or orange, or another creator's design.
 
 7. Anything people will notice gets an entry at the top of `src/changelog.js`, in plain words. Its first entry is the version number shown on the page.
@@ -43,6 +43,7 @@ Someone who has never used GitHub or a terminal. So:
 | `src/places.js` | Groups activities into places, names them, picks the trips worth showing |
 | `src/film.js` | Every shot and all text in the film of a year |
 | `src/recap.js` | The same for a film of one race or workout |
+| `src/footage.js` | Someone's own video as the background: opens the clip, plays it in the preview, gives exact frames and sound for saving |
 | `src/recap-editor.js` | Which activities a race or workout film can be about |
 | `src/studio.js` | What both films share: type, sky, bib, paper card, camera, terrain, race floor and globe shots, the wipe and the Humblebrag line |
 | `src/terrain.js` | Downloads elevation tiles and builds the 3D landscape |
@@ -53,7 +54,7 @@ Someone who has never used GitHub or a terminal. So:
 | `src/arena.js` | The race floor for HYROX and other hybrid fitness races: the hall, the stations and the athletes' movements |
 | `src/globe.js` | The globe: opening, flights and the map |
 | `src/themes.js` | **Colours** |
-| `src/mark.js` | The words of the small Humblebrag line on every film |
+| `src/mark.js` | The words of the small Humblebrag line on every film: what it is on the left, the web address on the right |
 | `src/changelog.js` | What's new, and the version number |
 | `src/export.js` | MP4 saving (WebCodecs through Mediabunny) |
 | `src/sample.js` | The made-up athlete |
@@ -105,6 +106,15 @@ Times below are for 20 seconds. `RECAPS` in `rules.js` has the others. All of it
 - Counters end on the activity's own totals. A race clock counts every second and stops on the time typed on the bib. A workout clock leaves out standing still.
 - Only points that `mayShow()` allows may be drawn, and a hidden stretch leaves a gap. Counters and the profile use the whole activity. With too little history to find home, the start and finish are both blanked, races included.
 - The place is named only if it's typed in, privacy is off, or it's `AWAY` from a home with enough history.
+
+#### Over their own video
+
+- "My video" under Background (`S.bg`, `S.clip` in `main.js`) passes the clip to `createRecap()` as `s.clip`. There is then no globe, terrain, race floor or wipe: the clip fills the screen, with the route as a small line drawing at the top right.
+- The film is as long as chosen, or as much of the clip as is left after its starting point (`clipLength()`), down to 6 seconds. `recapTimes()` works for any half-second between 6 and 30.
+- In the preview the clip keeps the time and the film follows, so sound and picture stay together. Saving reads exact frames from the file instead.
+- AAC sound is copied as it is. Other sound is converted if the browser can. If it can't, the switch is off and says why. With sound off, the saved file has no sound track.
+- Only picture and sound are copied from a clip, never its location or other details. Keep it that way.
+- A workout with no route, or a fitness race, shows only its time.
 
 ### Both
 

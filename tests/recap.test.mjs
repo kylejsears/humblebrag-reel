@@ -7,6 +7,7 @@ import { readGarmin, isGarmin, textSummary } from '../src/garmin.js';
 import { openFileList } from '../src/files.js';
 import { RECAP_LENGTHS, recapTimes } from '../src/rules.js';
 import { firstPick, choices, canFilm, slug } from '../src/recap-editor.js';
+import { clipLength, SHORTEST } from '../src/footage.js';
 import { sampleData, sampleDetail } from '../src/sample.js';
 import { metres } from '../src/geo.js';
 import { ridgeHeights } from '../src/ridge.js';
@@ -82,7 +83,14 @@ test('privacy: with a known home, one activity follows the same rules as the yea
 test('recap: a sensible first choice, and nothing without a route', () => {
   const { acts, preset } = sampleData(2026); for (const kind of ['race', 'workout']) { const a = firstPick(acts, kind, preset?.pick?.[kind]); assert.ok(canFilm(a, kind)); assert.equal(a.race, kind === 'race'); const c = choices(acts, kind); assert.equal(c.likely.length + c.rest.length, acts.length); }
   const a = (o) => ({ id: '1', name: 'Gym', date: new Date(T0), elapsed: 1, dist: 0, race: false, track: null, type: 'Gym', ...o });
-  assert.equal(firstPick([a()], 'workout'), null); assert.equal(canFilm(a({ name: 'HYROX Chicago', race: true }), 'race'), true); assert.equal(firstPick([a({ track: [[1, 1]] })], 'race').id, '1');
+  assert.equal(firstPick([], 'workout'), null); assert.equal(canFilm(a(), 'workout'), false); assert.equal(canFilm(a(), 'workout', '', true), true); assert.equal(firstPick([a(), a({ id: '2', track: [[1, 1]], date: new Date(T0 - 1e9) })], 'workout').id, '2'); assert.equal(firstPick([a()], 'workout').id, '1'); assert.equal(canFilm(a({ name: 'HYROX Chicago', race: true }), 'race'), true); assert.equal(firstPick([a({ track: [[1, 1]] })], 'race').id, '1');
   assert.equal(slug('Élan  Ultra / 50K!'), 'elan-ultra-50k'); assert.equal(slug('東京'), '');
 });
 test('the playback bar takes a film\'s own heights', () => { const heights = [0, 1, 0]; assert.equal(ridgeHeights({ heights }), heights); });
+test('own video: any clip length gives a film that fits it, with time for every shot', () => {
+  for (let d = SHORTEST; d < 40; d += .37) for (const start of [0, 1.3, d - SHORTEST]) if (d - start >= SHORTEST) for (const want of RECAP_LENGTHS) {
+    const n = clipLength(want, d, start); assert.ok(n >= SHORTEST && n <= want && start + n <= d + 1e-3 && n * 2 % 1 === 0, `${d} ${start} ${n}`);
+    const t = recapTimes(n); assert.ok(t.length === n && t.intro >= 1 && t.stop - t.intro >= 2 && t.finish >= t.stop && n - t.finish >= 2.5); for (const x of Object.values(t)) assert.equal(x * 2 % 1, 0);
+  }
+  assert.deepEqual(RECAP_LENGTHS.map(n => Object.values(recapTimes(n))), [[15, 2, 9.5, 12], [20, 2.5, 12.5, 16], [30, 3, 20, 25]]);
+});

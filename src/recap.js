@@ -1,7 +1,7 @@
 // The film of one activity: a race or a workout. Same look and same rules as film.js, and it hands back the
 // same things, so the page plays, scrubs and saves both alike. draw(t) depends only on t and the film's inputs.
 import * as THREE from '../vendor/three.min.js';
-import { clamp, lerp, smooth, easeOut, easeInOut, metres } from './geo.js';
+import { clamp, lerp, smooth, easeOut, easeInOut, metres, mercX, mercY } from './geo.js';
 import { THEMES } from './themes.js';
 import { recapTimes } from './rules.js';
 import { buildTerrain, frameFor } from './terrain.js';
@@ -12,7 +12,7 @@ import { floorFor } from './strava.js';
 import { measure, highlightOf, seconds, paceKind } from './effort.js';
 import { openStudio, hms, num, W, H, L, R, COND, TEXT } from './studio.js';
 
-const TOP = 440, BOTTOM = 1040; // where a chart goes
+const BOTTOM = 1040; // where a chart stands
 const PACE = .5; // how gently the route starts and stops: 0 is steady, 1 is very gentle
 const travelled = u => { u = clamp(u); return lerp(u, u * u * (3 - 2 * u), PACE); };
 /** The other way round: when a given share of the route is reached. */
@@ -20,13 +20,15 @@ const reached = f => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m 
 
 /**
  * act: the activity. points: readDetail(). show: mayShow(), true for each point that may be drawn.
- * s: { kind:'race'|'workout', name, units, theme, length, races:{id:{name,result,place}}, where, hideHome, mark }
+ * s: { kind:'race'|'workout', name, units, theme, length, races:{id:{name,result,place}}, where, hideHome, mark,
+ *      clip: their own video from footage.js, shown instead of the globe and landscape }
  * Words, units and mark can change at any time. Anything else needs a new film.
  */
 export async function createRecap(canvas, act, points, show, s, onProgress = () => {}) {
+  const clip = s.clip ?? null; if (clip && floorFor(act, s.races[act.id]?.name)) points = show = []; // a fitness race indoors: only its time means anything
   const T = THEMES[s.theme] ?? THEMES.alpenglow, race = s.kind === 'race', color = race ? T.race : T.fresh;
   const m = measure(points, act, race), stops = {}, stopFor = metric => points.length > 1 && !floorNow() ? stops[metric] ??= highlightOf(m, metric, act.type) : null;
-  const words = () => s.races[act.id] ?? {}, title = () => words().name || act.name, floorNow = () => race ? floorFor(act, words().name) : '';
+  const words = () => s.races[act.id] ?? {}, title = () => words().name || act.name, floorNow = () => race && !clip ? floorFor(act, words().name) : '';
   const time = recapTimes(s.length, !!stopFor(false)), run = { from: time.intro + .2, to: time.stop - .5 }, slam = time.finish + .5;
   let metric, dU, cU; const far = d => metric ? d / 1000 : d / 1609.344, high = d => metric ? d : d * 3.28084;
 
@@ -39,7 +41,7 @@ export async function createRecap(canvas, act, points, show, s, onProgress = () 
   let globe, arena, set, flat = 0, done = 0; const step = () => onProgress(++done / 3);
   try {
     onProgress(0);
-    await Promise.all([
+    if (clip) placeRoute(); else await Promise.all([
       buildGlobe(T).then(async g => { globe = g; await studio.warm(g); step(); }),
       (async () => {
         if (!drawn) return step();
@@ -51,9 +53,24 @@ export async function createRecap(canvas, act, points, show, s, onProgress = () 
         set = { scene, terrain, rib, labels: studio.pickLabels(fr, terrain), home: !s.named }; await studio.warm(scene); step();
       })(),
     ]);
-    if (race && studio.isOpen()) { arena = buildArena(T); arena.pose('hyrox', 1, 3); await studio.warm(arena.scene); } // naming a race HYROX needs it at once
+    if (race && !clip && studio.isOpen()) { arena = buildArena(T); arena.pose('hyrox', 1, 3); await studio.warm(arena.scene); } // naming a race HYROX needs it at once
     step();
   } catch (e) { studio.dispose(); throw e; }
+
+  /** Over a video the route is a small line drawing in the corner, kept clear of whoever is in the middle of the picture. */
+  function placeRoute() {
+    if (!drawn) return; const at = route.map(p => [mercX(p.at[0]), mercY(p.at[1])]), xs = at.map(p => p[0]), ys = at.map(p => p[1]), [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)];
+    const k = Math.min(300 / (x1 - x0 || 1e-9), 300 / (y1 - y0 || 1e-9)); route.forEach((p, i) => { p.m = { x: R - 12 - (x1 - at[i][0]) * k, y: 352 + (at[i][1] - y0) * k, z: 0 }; if (i && metres(p.at, route[i - 1].at) >= 2000) p.joined = false; });
+  }
+  function routeLine(f, t) {
+    if (!drawn) return; const p = leader(f), line = (width, style, to) => { ctx.beginPath(); for (const q of route) { if (q.f > to) break; q.joined ? ctx.lineTo(q.m.x, q.m.y) : ctx.moveTo(q.m.x, q.m.y); } if (to < 1 && p.on) ctx.lineTo(p.x, p.y); ctx.lineWidth = width; ctx.strokeStyle = style; ctx.stroke(); };
+    ctx.save(); ctx.lineJoin = ctx.lineCap = 'round'; line(16, hexA(T.ink, .45), 1); line(5, hexA(T.paper, .5), 1); if (f > 0) line(9, color, f); ctx.restore();
+    if (p.on && f < 1) dot(p.x, p.y, t, .7);
+  }
+  function dot(x, y, t, k = 1) {
+    const beat = t * 1.2 % 1; ctx.save(); ctx.globalAlpha = 1 - beat; ctx.strokeStyle = color; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, (14 + beat * 44) * k, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
+    ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 18 * k, 0, 7); ctx.fill(); ctx.fillStyle = T.light ? '#ffffff' : T.paper; ctx.beginPath(); ctx.arc(x, y, 10 * k, 0, 7); ctx.fill(); ctx.restore();
+  }
 
   const middle = drawn ? route[route.length >> 1].at : null;
   /** Where the leader is at f of the distance. on is false inside a hidden stretch. */
@@ -71,7 +88,7 @@ export async function createRecap(canvas, act, points, show, s, onProgress = () 
   /** Minutes a mile on foot, miles an hour on wheels. [number, unit] */
   function pace(secs, dist) { const kind = paceKind(act.type); if (!kind || !(secs > 0) || !(dist > 0)) return null; return kind === 'pace' ? [hms(secs / far(dist)), `/${dU}`] : [(far(dist) / secs * 3600).toFixed(1), metric ? 'km/h' : 'mph']; }
   const date = () => act.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  const header = (a, top) => studio.header(a, top, date(), s.where);
+  const header = (a, top = clip ? .6 : .8) => studio.header(a, top, date(), s.where);
 
   /** A long name goes on two lines, split where they come out most even. */
   function lines(str) {
@@ -91,8 +108,9 @@ export async function createRecap(canvas, act, points, show, s, onProgress = () 
   }
 
   function hud(u) {
-    const f = travelled(u), q = m.at(f), secs = q.timeShare * total(); scrim(980, 1420, .9);
-    const w = text(far(q.dist).toFixed(1), L - 6, 1296, 212, { w: 800, max: 520 }); text(dU, L + w + 6, 1296, 76, { w: 700, a: .85 });
+    const f = travelled(u), q = m.at(f), secs = (points.length ? q.timeShare : f) * total(); scrim(980, 1420, .9);
+    if (!points.length) { if (total() > 0) { const w = text(clock(secs), L - 6, 1296, 212, { w: 800, max: 620 }); text(race ? 'on the clock' : 'moving', L + w + 10, 1296, 56, { w: 600, a: .85, max: R - L - w - 10 }); } }
+    else { const w = text(far(q.dist).toFixed(1), L - 6, 1296, 212, { w: 800, max: 520 }); text(dU, L + w + 6, 1296, 76, { w: 700, a: .85 }); }
     if (m.hasTime) { text(clock(secs), R, 1236, 124, { align: 'right', max: 340 }); text(race ? 'on the clock' : 'moving', R, 1292, 40, { w: 600, font: TEXT, align: 'right', a: .8 }); }
     if (hills) { const [x, y] = profile(1436, 92, 0, f); ctx.fillStyle = T.paper; ctx.beginPath(); ctx.arc(x, y, 9, 0, 7); ctx.fill(); }
     else { ctx.fillStyle = hexA(T.paper, .16); ctx.fillRect(L, 1420, R - L, 12); ctx.fillStyle = color; ctx.fillRect(L, 1420, (R - L) * f, 12); }
@@ -110,20 +128,16 @@ export async function createRecap(canvas, act, points, show, s, onProgress = () 
   function routeShot(t) {
     const u = (t - run.from) / (run.to - run.from), len = time.stop - time.intro, floor = floorNow();
     if (floor) { studio.floorShot(arena, floor, t - time.intro, len); scrim(1000, 1500, .9); header(1); const str = lines(title()), size = str.length > 1 ? 150 : 190; str.forEach((l, i) => text(l.toUpperCase(), L - 4, 1420 - (str.length - 1 - i) * size * .92, size, { w: 800, color, max: R - L })); if (FLOORS[floor].note) text(FLOORS[floor].note, L, 1510, 62, { w: 600, max: R - L }); return; }
-    if (!drawn) { backdrop(t); header(1); return hud(u); }
+    if (clip || !drawn) { if (!clip) backdrop(t); header(1); if (clip) routeLine(travelled(u), t); return hud(u); }
     const f = travelled(u), close = smooth(-.02, .2, u) * (1 - smooth(.86, 1.04, u));
     landscape(t, (t - time.intro) / len * 1.1, close, f, { labels: smooth(.4, .8, t - time.intro) * (1 - close * .4), heat: race ? 0 : .7 });
-    const p = leader(f); if (p.on && u < 1) {
-      const [x, y] = project(new THREE.Vector3(p.x, p.y + .05, p.z)), beat = t * 1.2 % 1; ctx.save();
-      ctx.globalAlpha = 1 - beat; ctx.strokeStyle = color; ctx.lineWidth = 5; ctx.beginPath(); ctx.arc(x, y, 14 + beat * 44, 0, 7); ctx.stroke(); ctx.globalAlpha = 1;
-      ctx.fillStyle = color; ctx.beginPath(); ctx.arc(x, y, 18, 0, 7); ctx.fill(); ctx.fillStyle = T.light ? '#ffffff' : T.paper; ctx.beginPath(); ctx.arc(x, y, 10, 0, 7); ctx.fill(); ctx.restore();
-    }
+    const p = leader(f); if (p.on && u < 1) { const [x, y] = project(new THREE.Vector3(p.x, p.y + .05, p.z)); dot(x, y, t); }
     header(1); hud(u);
   }
 
   function stopShot(t) {
     const u = (t - time.stop) / (time.finish - time.stop), k = easeInOut(u / .55), h = stopFor(metric) ?? stopFor(!metric); if (!h) return routeShot(time.stop - .01);
-    scrim(300, 1150, .92); header(1, 0); let head, big, unit, line;
+    const TOP = clip ? 720 : 440; if (clip) { scrim(560, 1100, .9); header(1); } else { scrim(300, 1150, .92); header(1, 0); } let head, big, unit, line;
     if (h.kind === 'climb') {
       const { gain, from, to, dist } = h.climb; profile(BOTTOM, BOTTOM - TOP - 60, from, lerp(from, to, k));
       for (const [v, a] of [[m.low, 0], [m.high, 1]]) text(`${num(high(v))} ${cU}`, R, lerp(BOTTOM - 14, TOP + 30, a), 40, { align: 'right', a: .8 });
@@ -143,7 +157,7 @@ export async function createRecap(canvas, act, points, show, s, onProgress = () 
   }
 
   function card() {
-    const w = words(), floor = floorNow(), bits = [act.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })];
+    const w = words(), floor = race ? floorFor(act, w.name) : '', bits = [act.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })];
     if (act.dist > 500) bits.push(`${far(act.dist).toFixed(1)} ${dU}`); if (high(act.gain) > 100) bits.push(`${num(high(act.gain))} ${cU} up`); if (FLOORS[floor]?.note) bits.push(FLOORS[floor].note);
     return { name: title(), result: w.result || hms(act.elapsed), place: w.place, bits };
   }
@@ -156,17 +170,17 @@ export async function createRecap(canvas, act, points, show, s, onProgress = () 
   function finishShot(t) {
     const u = (t - time.finish) / (time.length - time.finish), hit = race ? t - slam - .2 : 0, shake = hit > 0 ? Math.exp(-hit * 11) * 20 : 0, floor = floorNow();
     ctx.save(); ctx.translate(Math.sin(t * 91) * shake, Math.cos(t * 77) * shake);
-    if (floor) studio.floorShot(arena, floor, time.stop - time.intro - .3 + (t - time.finish) * .15, time.stop - time.intro);
+    if (clip) clip.paint(ctx, 1 + shake / 400); else if (floor) studio.floorShot(arena, floor, time.stop - time.intro - .3 + (t - time.finish) * .15, time.stop - time.intro);
     else if (drawn) landscape(1e3 + t, 1.5 + u * .35, 0, 1, { up: 330, d: lerp(25, 22.5, easeOut(u)), heat: race ? 0 : .8 }); else backdrop(t);
-    ctx.restore(); scrim(1000, 1700, .7); header(1);
+    ctx.restore(); scrim(1000, 1700, .7); header(1); if (clip) routeLine(1, t);
     if (hit > 0) { ctx.globalAlpha = Math.exp(-hit * 16) * .5; ctx.fillStyle = T.light ? '#ffffff' : T.paper; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
     race ? studio.bib(card(), t, slam) : studio.card(facts(), t, slam - .3);
   }
 
   function draw(t) {
-    metric = s.units === 'km'; dU = metric ? 'km' : 'mi'; cU = metric ? 'm' : 'ft'; t = clamp(t, 0, time.length - 1e-3); studio.begin();
+    metric = s.units === 'km'; dU = metric ? 'km' : 'mi'; cU = metric ? 'm' : 'ft'; t = clamp(t, 0, time.length - 1e-3); studio.begin(); if (clip) clip.paint(ctx);
     if (t < time.intro) {
-      const v = t * 3 / time.intro; studio.globeShot(globe, middle ?? [-30, 30], [], t, middle ? easeInOut((v - 1.2) / 1.9) : 0, lerp(75, 0, easeOut(v / 2.4)));
+      const v = t * 3 / time.intro; if (!clip) studio.globeShot(globe, middle ?? [-30, 30], [], t, middle ? easeInOut((v - 1.2) / 1.9) : 0, lerp(75, 0, easeOut(v / 2.4)));
       faded(1 - smooth(2.05, 2.4, v), () => {
         scrim(900, 1400, .9); const k = easeOut(t / .7), str = lines(title()).map(l => l.toUpperCase()); let size = 230;
         ctx.font = `800 ${size}px ${COND}`; size *= Math.min(1, (R - L) / Math.max(...str.map(l => ctx.measureText(l).width)));
@@ -175,11 +189,11 @@ export async function createRecap(canvas, act, points, show, s, onProgress = () 
         if (s.name) text(s.name.toUpperCase(), L, 1424 - str.length * size * .9 - 14 + (1 - k) * 60, 66, { sp: 2, max: R - L });
       });
     } else if (t < time.stop) routeShot(t); else if (t < time.finish) stopShot(t); else finishShot(t);
-    studio.wipe(t, time.intro, .4, 0); studio.mark(t, time.finish);
+    if (!clip) studio.wipe(t, time.intro, .4, 0); studio.mark();
   }
 
   // The playback bar shows the route's ups and downs in film time, with a flag where the bib lands.
   const heights = Array.from({ length: 240 }, (_, i) => { const t = i / 239 * time.length; if (t < time.intro || t > time.stop) return 0; const u = (t - run.from) / (run.to - run.from), edge = Math.min(1, (t - time.intro) * 3, (time.stop - t) * 3); return (hills && !floorNow() ? .12 + .75 * hills[Math.round(travelled(u) * (BINS - 1))] : .4) * edge; });
   const beats = race ? [{ kind: 'race', race: act, slam, t0: time.finish, t1: time.length }] : [];
-  return { draw, timeline: { time, beats, heights, acts: [act], races: race ? [act] : [], away: [], home: null }, flat, drawn, dispose: studio.dispose };
+  return { draw, timeline: { time, beats, heights, acts: [act], races: race ? [act] : [], away: [], home: null }, flat, drawn, clip, dispose: studio.dispose };
 }

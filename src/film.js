@@ -269,7 +269,7 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
       }); });
     }
     for (const [i, c] of tl.wipes.entries()) studio.wipe(t, c, c === FILM.intro ? .4 : .2, i * 3.7);
-    studio.mark(t, tl.wipes.includes(FILM.teaser) ? FILM.teaser : FILM.finale);
+    studio.mark();
   }
 
   return { draw, timeline: tl, flat, sets: sets.size, dispose };
