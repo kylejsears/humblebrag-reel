@@ -43,6 +43,7 @@ footer .between { margin-bottom: 16px; }
 .made { font: 700 24px/28px var(--cond); color: var(--paper); }
 .repo { display: inline-flex; align-items: center; gap: 8px; color: var(--paper); font-weight: 600; font-size: 16px; text-decoration: none; }
 .repo svg { width: 18px; fill: currentColor; }
+[data-view=saved] #kinds, [data-kind=year] .for-one, body:not([data-kind=year]) .for-year { display: none !important; }
 [data-view=landing] .not-landing, body:not([data-view=landing]) .only-landing, [data-view=saved] .save { display: none; }
 .panel[inert] { opacity: .4; }
 .panel, .frame canvas { transition: opacity .3s var(--ease); }
@@ -143,7 +144,12 @@ li::before { content: counter(n); position: absolute; left: 0; font: 800 24px/24
 .seg input:checked + span { background: var(--raised); color: var(--paper); }
 .seg input:focus-visible + span, .swatches input:focus-visible + svg { outline: 2px solid var(--fresh); outline-offset: 2px; }
 
+#kinds { align-self: flex-start; }
+#kinds span { padding: 10px 24px; font: 700 20px/24px var(--cond); }
+
 /* Editor */
+#one:empty { display: none; }
+#one .bib { max-width: 400px; }
 #edit { gap: 40px; }
 #edit > * { width: 100%; }
 #edit section { display: grid; gap: 16px; }
@@ -220,7 +226,9 @@ legend { font-size: 20px; line-height: 24px; margin-bottom: 12px; }
 .fold[open] summary svg { transform: rotate(180deg); }
 .fold > .note { margin: 4px 0 16px; }
 .field { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
-select, .plan input { font: 400 16px/24px Barlow, sans-serif; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--paper); }
+select, .field input, .plan input { font: 400 16px/24px Barlow, sans-serif; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 8px; background: var(--card); color: var(--paper); }
+.field > span { min-width: 48px; }
+.field input { flex: 1; min-width: 0; }
 .field select { flex: 1; min-width: 0; width: 100%; }
 .plan { display: grid; grid-template-columns: 112px minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
 .plan select, .plan input { border-color: transparent; background: none; padding: 0; width: 100%; }
@@ -262,6 +270,8 @@ footer .text { font: inherit; color: inherit; }
   .text { min-height: 44px; }
   .by a { padding: 10px 0; margin: -10px 0; }
   .seg span { padding: 12px clamp(10px, 4vw, 16px); }
+  #kinds { display: flex; align-self: stretch; }
+  #kinds label { flex: 1; text-align: center; }
   .chips span { padding: 9px 16px; }
   .sheet input { height: 44px; }
   .sheet .rtime { height: 68px; }
@@ -273,7 +283,7 @@ footer .text { font: inherit; color: inherit; }
   [data-view=landing] .app { display: flex; flex-direction: column; gap: 20px; padding-top: 24px; }
   [data-view=landing] :is(.panel, #landing) { display: contents; }
   .stage { position: static; width: 100%; max-width: 420px; justify-self: center; padding: 16px 0; }
-  [data-view=landing] .stage { order: 1; align-self: center; position: relative; width: calc(clamp(260px, 42svh, 420px) * 9 / 16); padding: 0; }
+  [data-view=landing] .stage { order: 1; align-self: center; position: relative; width: calc(clamp(240px, 36svh, 420px) * 9 / 16); padding: 0; }
   [data-view=landing] #drop { order: 2; padding: 12px; }
   [data-view=landing] .lead { order: 3; }
   [data-view=landing] #landing > .row { order: 4; }

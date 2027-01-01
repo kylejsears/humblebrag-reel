@@ -1,6 +1,6 @@
 # Humblebrag
 
-**Drop in your Strava, Garmin or Apple Health export. Get a highlight reel your group chat didn't ask for.**
+**Drop in your Strava, Garmin or Apple Health export, or a single race or workout. Get a highlight reel your group chat didn't ask for.**
 
 ### [▶ Open Humblebrag](https://humblebrag.kylejsears.com/)
 
@@ -22,9 +22,17 @@ That link is it. It's a web page. No install, no account, free and open source.
 
 *From Apple Health (best with an Apple Watch):* on your iPhone, open **Health**, tap your picture, scroll down and tap **Export All Health Data**. Send the file to your computer. Garmin and some other watches don't pass their maps to Apple Health, so for those use Strava or the Garmin steps above.
 
+*Just one race or workout?* You don't need the whole export. On [strava.com](https://www.strava.com/) in a web browser (not the app), open your activity, choose the **…** menu, then **Export GPX** ([Strava's guide](https://support.strava.com/hc/en-us/articles/216918437-Exporting-your-Activity)). A GPX, FIT or TCX file from anywhere else works too.
+
 **2. Open [Humblebrag](https://humblebrag.kylejsears.com/)** and drop in the file. For the best experience, use a computer.
 
-**3. Watch it, then fix it up.** Your film is built straight away, and you edit beside it. Choose a length (20, 30 or 45 seconds, or a minute) and what to show off: races, travel, distance, climbing, time, or how often you showed up. Type your official times and placings on the race bibs, leave out any race you'd rather forget, rename or leave out the places you travelled to, pick the colours, and add next year's races if you have any planned, or leave next year off the end. A small Humblebrag line sits at the bottom of the film, and you can turn it off.
+**3. Choose Year, Race or Workout** at the top. Your film is built straight away, and you edit beside it.
+
+*Year:* Choose a length (20, 30 or 45 seconds, or a minute) and what to show off: races, travel, distance, climbing, time, or how often you showed up. Type your official times and placings on the race bibs, leave out any race you'd rather forget, rename or leave out the places you travelled to, pick the colours, and add next year's races if you have any planned, or leave next year off the end.
+
+*Race or Workout:* Pick which one, and 15, 20 or 30 seconds. The film follows your route over the mountains, stops for your fastest split or biggest climb, and ends on a race bib or your totals. Fix the title, time and placing if you need to. The place is only named if it's away from home, or if you type it in.
+
+A small Humblebrag line sits at the bottom of every film, and you can turn it off.
 
 **4. Choose "Save video".** Post it anywhere that takes vertical video, and add audio there. Share this tool with your friends so they can be as cool as you are.
 
@@ -36,6 +44,7 @@ No file yet? Choose **Try it with a made-up athlete** on the page.
 - An Apple Health export holds your full medical history, not just workouts, and a Garmin export holds sleep, heart rate and other health records. The page skips past everything except workouts. Don't send those files to anyone, including an AI assistant, your private health data is in them.
 - **Hide where I live** is on by default. It leaves a blank circle around places you often start or finish, and trims both ends of every route. The film then calls your home area "Home" and never names the town, unless you type a name yourself. Places you travelled to are named, so leave out any you'd rather keep to yourself.
 - **Featured races keep their full ends.** If a race starts at your door, don't feature it.
+- With only an activity or two, the page can't tell where you live. So it blanks both the start and the finish, races included.
 - To draw the mountains, the page downloads public elevation maps from Amazon's servers. Amazon can see which general areas were requested, but not your routes.
 - Watch your film once before you post it. You know your neighbourhood better than the page does.
 
@@ -49,7 +58,9 @@ No file yet? Choose **Try it with a made-up athlete** on the page.
 | "This browser can't save video" | Use an up-to-date Chrome, Edge or Safari on a computer. |
 | Apple Health shows workouts but no routes | Your watch or app doesn't share maps with Apple Health. Use Strava or Garmin instead. |
 | A HYROX or other fitness race shows hills instead of a race floor | Put HYROX in the name on its bib. |
-| A race is missing | Use **Add another activity** under the race bibs. |
+| A race is missing | Use **Add another activity** under the race bibs. In a Race film, every activity is in the menu. |
+| No clock, splits or climbing in a Race or Workout film | The file doesn't hold times or heights. Export the original file, or a GPX, from where you recorded it. |
+| My GPX file says there are no activities | It's probably a planned route, which has no times. Export the activity itself. |
 | The finish time looks wrong | Your watch may have kept running after the line. Type your official time over it. |
 | Saving is slow | Keep the tab open and in front. Older computers take several minutes. |
 

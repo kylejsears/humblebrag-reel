@@ -1,6 +1,6 @@
 # Instructions for AI assistants
 
-Humblebrag is a static web page that turns a Strava bulk export, a Garmin account export or an Apple Health export into a 1080x1920 MP4, 20 to 60 seconds long. Live at https://humblebrag.kylejsears.com/
+Humblebrag is a static web page that turns a Strava bulk export, a Garmin account export, an Apple Health export or a single activity file (GPX, FIT, TCX) into a 1080x1920 MP4. A film is about a year (20 to 60 seconds), one race or one workout (15 to 30 seconds). Live at https://humblebrag.kylejsears.com/
 
 ## Who you're probably helping
 
@@ -32,15 +32,19 @@ Someone who has never used GitHub or a terminal. So:
 | `src/main.js` | The four panels (landing, loading, edit, saved), live edits, rebuilds, error messages, `parseNext()` for next year's races |
 | `src/ridge.js` | The playback bar: the year as a ridge with a flag for each race |
 | `src/files.js` | Opens a zip (reads only needed parts, zip64 included) or an unzipped folder |
-| `src/tracks.js` | GPX, TCX and FIT readers, and the totals inside a FIT file |
-| `src/strava.js` | `activities.csv`, race detection, **privacy trimming** |
-| `src/garmin.js` | Garmin export: opens the zips inside the zip, matches each activity's name and totals (`summarizedActivities.json`, in centimetres and milliseconds) to its FIT file by start time. Also takes loose FIT files. Garmin documents none of this, so find files by name or content, not folder |
+| `src/tracks.js` | GPX, TCX and FIT readers, and the totals inside a FIT file. `readTrack()` gives the route only. `readDetail()` adds heights and times, for one activity at a time |
+| `src/effort.js` | The sums for one activity: distance, climbing and time at any point, the fastest split, the biggest climb |
+| `src/strava.js` | `activities.csv`, race detection, **privacy trimming** (`prepareTracks()` for a year, `mayShow()` for one activity) |
+| `src/garmin.js` | Garmin export: opens the zips inside the zip, matches each activity's name and totals (`summarizedActivities.json`, in centimetres and milliseconds) to its FIT file by start time. Also takes loose FIT, GPX and TCX files. Garmin documents none of this, so find files by name or content, not folder |
 | `src/apple.js` | Apple Health export: streams the XML, keeps workouts only, removes duplicates |
 | `src/timeline.js` | What happens when: durations, trips, counters |
 | `src/rules.js` | **The rulebook:** what each length and emphasis allows. The editor and film both read it |
 | `src/spotlight.js` | Pictures for the shots that show off one number |
 | `src/places.js` | Groups activities into places, names them, picks the trips worth showing |
-| `src/film.js` | Every shot and all text in the film |
+| `src/film.js` | Every shot and all text in the film of a year |
+| `src/recap.js` | The same for a film of one race or workout |
+| `src/recap-editor.js` | Which activities a race or workout film can be about |
+| `src/studio.js` | What both films share: type, sky, bib, paper card, camera, terrain, race floor and globe shots, the wipe and the Humblebrag line |
 | `src/terrain.js` | Downloads elevation tiles and builds the 3D landscape |
 | `src/relief.js` | The heavy sums: heights, sea, light, shadow, contours, and the globe's map. No page or network in here |
 | `src/relief-worker.js`, `src/workshop.js` | Run `relief.js` on background threads, and remember recent results so small changes are quick |
@@ -60,6 +64,7 @@ Someone who has never used GitHub or a terminal. So:
 ## The page
 
 - The film sits on one side and the panel beside it changes. `body[data-view]` says which panel is showing.
+- The Year, Race and Workout tabs (`#kinds`) set `S.kind` and `body[data-kind]`. Parts marked `for-year` or `for-one` show only for their kind. A tab with nothing to film can't be chosen. A single activity opens in Race or Workout by itself.
 - Dropping an export builds the film at once from the detected races. There is no "make" button.
 - Words, units and the Humblebrag line change instantly (`live()`), because `draw(t)` reads them each time. Year, length, what to show off, whether it ends on next year, colours, privacy and the set of races or places need a rebuild (`rebuildSoon()`).
 - A rebuild leaves the old film playing with a small "Updating your film" note, then dissolves to the new one (`keep` in `build()`). The big loading screen is only for a new export or year. Keep heavy work in `relief.js`, or the page will stutter.
@@ -70,6 +75,8 @@ Someone who has never used GitHub or a terminal. So:
 - The page takes its colours from the chosen theme (`paintPage()`), so use the variables in `style.css`, not fixed colours.
 
 ## The film
+
+### A year
 
 Times below are for 30 seconds. `TIMES` in `rules.js` has the others.
 
@@ -83,20 +90,38 @@ Times below are for 30 seconds. `TIMES` in `rules.js` has the others.
 | 24 to 27 | All routes light up, with totals | the `FILM.teaser` branch |
 | 27 to 30 | Next year rises behind the ridge, with upcoming races. With "End on {next year}" off, this is skipped and the totals start at 26.5 | the last branch |
 
+### One race or workout
+
+Times below are for 20 seconds. `RECAPS` in `rules.js` has the others. All of it is in `recap.js`.
+
+| Seconds | Shot | Function |
+|---|---|---|
+| 0 to 2.5 | The globe dives to where it happened, with the title and date | in `draw` |
+| 2.5 to 12.5 | The camera follows the leader along the route while distance, clock, climbing and pace count up. Fitness races get the race floor instead | `routeShot`, `hud` |
+| 12.5 to 16 | The biggest climb on a hilly day, otherwise the fastest split. Skipped, and the route runs longer, if the file can't say | `stopShot` |
+| 16 to 20 | A race: the bib lands. A workout: its totals on a paper card | `finishShot` |
+
+- Never guess. No times in the file means no clock, pace or splits. No heights means no profile or climb.
+- Counters end on the activity's own totals. A race clock counts every second and stops on the time typed on the bib. A workout clock leaves out standing still.
+- Only points that `mayShow()` allows may be drawn, and a hidden stretch leaves a gap. Counters and the profile use the whole activity. With too little history to find home, the start and finish are both blanked, races included.
+- The place is named only if it's typed in, privacy is off, or it's `AWAY` from a home with enough history.
+
+### Both
+
 - `recipe(length, focus)` sets how many races and trips fit and how long each shot wants to be (`want`) and can shrink to (`min`). `buildTimeline()` adds trips while everything fits at `min`, then lengthens shots as far as there's room. `check()` corrects impossible choices and gives the reason shown in the editor.
 - To add something to show off: add it to `FOCUS` (and `STATS` if it has its own shot), then draw it in `spotlight.js` and `statShot`. Comparisons must be true: round down, never up.
 - Cuts fall on half-seconds, to match 120 BPM music. The contour wipe is only for somewhere new: the first landing, each flight, and next year (`wipes` in `timeline.js`). Every other cut is straight, so the first frame of each shot is seen: check it.
 - Text stays between `L` and `R` and between about y=250 and y=1560. Instagram's buttons cover the rest. Only the Humblebrag line (`mark()`) sits lower, at y=1592. Keep other words clear of it.
 - Never write a year in the code or on the page. It comes from `S.year`.
 - A "place" is a cluster of activities within 45 km. The largest is home. One 100 km or more from home counts as travel (`AWAY`). Trips get a flight for as long as they fit; the rest appear on the map.
-- While "Hide where I live" is on, never draw the home town's name or its labels, or an exact distance from home. `placeName()` and `farFrom()` in `film.js` handle this.
+- While "Hide where I live" is on, never draw the home town's name or its labels, or an exact distance from home. `placeName()` and `farFrom()` in `film.js`, and `placeOf()` in `main.js`, handle this.
 - `floorFor()` in `strava.js` decides whether a race gets the race floor. It reads the name on the bib too, so typing "HYROX" there switches it at once. Name the stations only for a format whose line-up you have checked (`FLOORS` in `arena.js`). Others share an unlabelled floor.
 - Hills are exaggerated 1x to 5x, depending on how flat the area is.
 
 ## Common requests
 
 - **New colours:** copy a block in `src/themes.js`, rename it, edit the hex values (six digits, always). It appears in the menu by itself. For a light theme add `light: true`: `ink` is then the pale background, `paper` the dark text, and routes are drawn as solid ink instead of glowing. `node --test` checks that the text is readable.
-- **Different wording:** search `src/film.js` for the words.
+- **Different wording:** search `src/film.js` (a year) or `src/recap.js` (a race or workout) for the words.
 - **Race not detected:** `RACE_WORDS` and `NOT_RACE` in `src/strava.js`. Users can also add any activity by hand.
 - **Another fitness race format:** add it to `FLOORS` in `src/arena.js` with exactly eight stations, and to `floorFor()`. A new exercise is a new entry in `MOVES`.
 - **The Humblebrag line:** the words and web address are in `src/mark.js`.
@@ -114,4 +139,4 @@ node --test                     # quick checks, nothing to install
 node scripts/build-single-file.mjs   # optional: dist/humblebrag.html, one file that works offline apart from terrain (needs: npm i --no-save esbuild)
 ```
 
-Opening `index.html` by double-clicking doesn't work, because browsers block modules on `file://`. Use the server or the single-file build. After any visual change, look at the sample film at several times, including each cut.
+Opening `index.html` by double-clicking doesn't work, because browsers block modules on `file://`. Use the server or the single-file build. After any visual change, look at the sample film at several times, including each cut. A change to `studio.js` shows in all three kinds.

@@ -7,7 +7,7 @@ ChatGPT, Claude, Gemini and similar assistants can walk you through this. Copy a
 ## I'm stuck
 
 ```
-I'm using a free web page called Humblebrag that turns a Strava, Garmin or Apple Health export into a video:
+I'm using a free web page called Humblebrag that turns a Strava, Garmin or Apple Health export, or one activity file, into a video:
 https://humblebrag.kylejsears.com/
 
 I'm not technical. Please give me one simple step at a time and wait for me to reply.

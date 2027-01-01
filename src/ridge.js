@@ -1,10 +1,11 @@
-// The playback bar: the year as a mountain range, laid out in film time.
+// The playback bar: the year as a mountain range, laid out in film time. For one activity, its own ups and downs.
 // Height = hours trained around that date. Each featured race is a summit with a flag.
 
 const BINS = 240, HEIGHT = 40;
 
 /** Heights from 0 to 1 across the film. Flat before and after the year itself. */
-export function ridgeHeights({ acts, beats, time }) {
+export function ridgeHeights({ acts, beats, time, heights }) {
+  if (heights) return heights; // a film of one activity brings its own
   const DAY = 864e5, h = new Float64Array(BINS); if (!acts.length) return Array.from(h);
   const load = d => acts.reduce((s, a) => s + Math.sqrt(a.moving) * Math.exp(-(((d - a.date) / DAY / 4) ** 2)), 0);
   let k = 0;

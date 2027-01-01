@@ -1,6 +1,11 @@
 // What changed and when, newest first. The page shows this under "What's new", and the first entry is
 // the current version. Write for people making films: what they can now do, in plain words.
 export const RELEASES = [
+  { version: '1.5', date: '2026-12-31', title: 'One race or workout', items: [
+    'Make a film of a single race or workout, 15 to 30 seconds long. Choose Race or Workout at the top of the page.',
+    'Follow your route over the mountains while the distance, time and climbing count up, then see your fastest split or biggest climb.',
+    'Bring just one activity as a GPX, FIT or TCX file. You no longer need your whole export.',
+  ] },
   { version: '1.4', date: '2026-12-31', title: 'End it your way', items: [
     'You can leave next year off the end of your film. This year gets the extra seconds.',
     'Films carry a small Humblebrag line at the bottom. You can turn it off in the editor.',
