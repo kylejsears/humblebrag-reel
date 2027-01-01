@@ -9,6 +9,8 @@ import { AWAY } from './places.js';
 import { buildTerrain, frameFor } from './terrain.js';
 import { buildRibbons } from './ribbons.js';
 import { buildGlobe, onGlobe } from './globe.js';
+import { buildArena, FLOORS } from './arena.js';
+import { floorFor } from './strava.js';
 import { longestHop, timesUp, dayStats, monthHours, drawClimb, drawMarathons, drawTime, drawDays } from './spotlight.js';
 
 THREE.ColorManagement.enabled = false;
@@ -65,7 +67,7 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
     else if (b.place && b.kind !== 'arrive') wanted.set(b.place, { items: b.place.acts });
   }
   if (tl.home) wanted.set(tl.home, { items: tl.home.acts });
-  const sets = new Map(); let done = 0, flat = 0, alive = true, globe;
+  const sets = new Map(); let done = 0, flat = 0, alive = true, globe, arena;
   const dispose = () => { alive = false; gl.dispose(); gl.forceContextLoss(); };
   // Between steps, let the page draw. Everything is sent to the graphics card now, so no cut stutters later.
   const breathe = () => new Promise(r => setTimeout(r)), warm = async scene => {
@@ -85,6 +87,8 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
       sets.set(key, { scene, terrain, rib, labels: w.race ? [] : pickLabels(fr, terrain), home: key === tl.home });
       await warm(scene); step();
     })]);
+    // Only a year with a race needs the race floor. Any race can be renamed on its bib, so it's ready for all of them.
+    if (tl.races.length && alive) { arena = buildArena(T); arena.pose('hyrox', 1, 3); await warm(arena.scene); }
   } catch (e) { dispose(); throw e; } // the page throws from onProgress to cancel
 
   function pickLabels(fr, terrain) {
@@ -166,6 +170,7 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
     const bits = [b.race.date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })];
     if (b.race.dist > 500) bits.push(`${dist(b.race.dist).toFixed(1)} ${dU}`);
     if (climb(b.race.gain) > 100) bits.push(`${num(climb(b.race.gain))} ${cU} up`);
+    const floor = floorOf(b); if (FLOORS[floor]?.note) bits.push(FLOORS[floor].note);
     if (e.place) text(e.place, 0, 142, 54, { align: 'center', color: dark, max: w - 120 });
     text(bits.join('   '), 0, e.place ? 202 : 180, e.place ? 38 : 44, { w: 600, align: 'center', color: dark, a: .72, max: w - 120 });
     ctx.restore();
@@ -185,6 +190,15 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
         ctx.fillStyle = T.paper; ctx.beginPath(); ctx.arc(x, y, 5, 0, 7); ctx.fill(); text(l.name, x + 14, y + 10, 34, { w: 600, font: TEXT }); ctx.restore();
       }
     }
+  }
+
+  /** A hybrid fitness race: low and close as it starts, then up to see the whole floor light up. */
+  const floorOf = b => floorFor(b.race, s.races[b.race.id]?.name);
+  function floorShot(b, t, kind) {
+    const at = t - b.t0, len = b.t1 - b.t0, u = at / len, k = easeOut(at / 1.1);
+    orbit(lerp(-.5, -.1, k) + u * .16, lerp(.42, .74, k), lerp(33, 45.5, k), 0, lerp(215, 285, k));
+    const stations = arena.pose(kind, at, len); paint3d(arena.scene);
+    if (FLOORS[kind].labels) for (const { name, on, p, side } of stations) faded(on, () => { const [x, y] = project(p); ctx.lineJoin = 'round'; ctx.lineWidth = 9; ctx.strokeStyle = hexA(T.ink, .85); ctx.font = `700 38px ${COND}`; const align = ctx.textAlign = side > 0 ? 'right' : 'left'; ctx.strokeText(name, x, y + 6); text(name, x, y + 6, 38, { align }); });
   }
 
   const homeAt = tl.home?.at ?? [-100, 40];
@@ -329,7 +343,9 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
       else if (b?.kind === 'race') {
         const hit = t - b.slam - .2, shake = hit > 0 ? Math.exp(-hit * 11) * 20 : 0;
         ctx.save(); ctx.translate(Math.sin(t * 91) * shake, Math.cos(t * 77) * shake);
-        if (set) terrainShot(set, t, { az: -.7 + i * .8 + u * .5, pitch: lerp(.95, .62, easeOut(u * 1.6)), d: lerp(26, 22, easeOut(u * 1.8)), up: 330, dim: own ? 1.25 : .5 });
+        const floor = floorOf(b);
+        if (floor) floorShot(b, t, floor);
+        else if (set) terrainShot(set, t, { az: -.7 + i * .8 + u * .5, pitch: lerp(.95, .62, easeOut(u * 1.6)), d: lerp(26, 22, easeOut(u * 1.8)), up: 330, dim: own ? 1.25 : .5 });
         else globeShot(t, .25, 40 - t * 6);
         ctx.restore(); scrim(1000, 1700, .7); header(1, .8, true, placeName(b.race.place));
         if (hit > 0) { ctx.globalAlpha = Math.exp(-hit * 16) * .5; ctx.fillStyle = T.light ? '#ffffff' : T.paper; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }

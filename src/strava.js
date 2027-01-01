@@ -31,12 +31,25 @@ function parseDate(s) {
 
 const number = s => { const n = parseFloat(String(s ?? '').replace(/[^\d.,-]/g, '').replace(/,(?=\d{3}\b)/g, '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 
-const RACE_WORDS = /\b(race|marathon|half marathon|ultra|spartan|hyrox|triathlon|ironman|70\.3|10k race|5k race|parkrun|championships?|gran fondo|fondo|tough mudder|trifecta|beast|cim|half|(?:25|30|50|100)\s?km?|(?:50|100)\s?mi(?:ler?)?)\b/i;
+const RACE_WORDS = /\b(race|marathon|half marathon|ultra|spartan|hyrox|deka|athx|turf games|triathlon|ironman|70\.3|10k race|5k race|parkrun|championships?|gran fondo|fondo|tough mudder|trifecta|beast|cim|half|(?:25|30|50|100)\s?km?|(?:50|100)\s?mi(?:ler?)?)\b/i;
 const NOT_RACE = /\b(training|train|prep|recovery|shake ?out|warm ?up|cool ?down|pace|workout|simulation|practice|recon|week|block|easy|long run)\b/i;
 export const looksLikeRace = name => RACE_WORDS.test(name) && !NOT_RACE.test(name);
 
 const CSV = /(^|\/)activities\.csv$/i;
 export const hasActivitiesCsv = files => [...files.keys()].some(k => CSV.test(k));
+
+// Hybrid fitness races happen on a race floor, not a route.
+const HYBRID = /\b(deka|athx|turf games|hybrid (?:race|games|fitness)|(?:indoor |functional )?fitness (?:race|games|competition)|crossfit)\b/i;
+const HYBRID_TYPE = /^(workout|crossfit|hiit|high[ -]intensity interval training|functional strength training|cross training|mixed cardio)$/i;
+const OTHER_SPORT = /\b(spartan|mudder|obstacle|ocr|ninja|marathon|half|triathlon|duathlon|ironman|70\.3|swim\w*|row\w*|climb\w*|stairs?|ski\w*|ride|cycl\w*|\d+\s?(?:km?|mi|miles?))\b/i;
+/**
+ * Which floor in arena.js suits this race: 'hyrox', 'hybrid', or '' for a race with a route. title is what's typed
+ * on the bib, so naming a race HYROX there is enough. A gym workout with no route, featured as a race, counts as hybrid.
+ */
+export function floorFor(a, title = '') {
+  for (const n of [title, a.name]) { if (/\bhyrox\b/i.test(n)) return 'hyrox'; if (HYBRID.test(n)) return 'hybrid'; if (OTHER_SPORT.test(n)) return ''; }
+  return !a.track && a.dist < 12000 && HYBRID_TYPE.test(a.type) ? 'hybrid' : '';
+}
 
 /** Reads activities.csv only. Fast; no GPS yet. */
 export async function readActivities(files) {

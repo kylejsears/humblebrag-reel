@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseCsv, readActivities, prepareTracks, looksLikeRace } from '../src/strava.js';
+import { parseCsv, readActivities, prepareTracks, looksLikeRace, floorFor } from '../src/strava.js';
 import { readGpx, readTcx } from '../src/tracks.js';
 import { buildTimeline, totalsAt } from '../src/timeline.js';
 import { TIMES, LENGTHS, FOCUS, recipe, factsOf, check } from '../src/rules.js';
@@ -11,6 +11,7 @@ import { metres } from '../src/geo.js';
 import { ridgeHeights } from '../src/ridge.js';
 import { nameFor } from '../src/places.js';
 import { THEMES } from '../src/themes.js';
+import { FLOORS, MOVES, onLoop, lightsAt, leaderAt } from '../src/arena.js';
 
 const FILM = TIMES[30];
 const sample = () => sampleData(2026).acts;
@@ -25,8 +26,23 @@ test('Strava CSV uses the metres column, not the kilometres one', async () => {
   assert.equal(a.dist, 42195); assert.equal(a.file, 'export_1/activities/7.gpx'); assert.equal(a.date.toISOString(), '2026-12-06T15:04:05.000Z'); assert.ok(a.race);
 });
 test('race names', () => {
-  for (const n of ['SoCal Beast', 'Berlin Marathon', 'HYROX Pro', 'Eugene Half', 'Spartan Ultra 50K']) assert.ok(looksLikeRace(n), n);
+  for (const n of ['SoCal Beast', 'Berlin Marathon', 'HYROX Pro', 'Eugene Half', 'Spartan Ultra 50K', 'DEKA FIT Anaheim']) assert.ok(looksLikeRace(n), n);
   for (const n of ['Morning Run', 'Marathon pace workout', 'HYROX training', 'Half marathon prep', 'Easy 30k']) assert.ok(!looksLikeRace(n), n);
+});
+test('hybrid fitness races get a race floor, races with a route do not', () => {
+  const a = (name, type = 'Workout', track = null, dist = 0) => ({ name, type, track, dist }), gps = [[0, 0], [1, 1]];
+  assert.equal(floorFor(a('HYROX Dallas', 'Run', gps, 8000)), 'hyrox'); assert.equal(floorFor(a('Functional Strength Training', 'Functional Strength Training'), 'Hyrox Berlin'), 'hyrox');
+  assert.equal(floorFor(a('Indoor Fitness Race'), 'City Marathon'), '', 'the bib has the last word');
+  for (const x of [a('DEKA Strong'), a('Indoor Fitness Race'), a('Saturday throwdown', 'Crossfit')]) assert.equal(floorFor(x), 'hybrid', x.name);
+  for (const x of [a('Berlin Marathon', 'Run', gps, 42195), a('Spartan Beast'), a('Indoor 5K race'), a('Track race', 'Run'), a('State championships', 'Weight Training')]) assert.equal(floorFor(x), '', x.name);
+});
+test('race floor: the loop is closed and even, and every station lights up in order before the shot ends', () => {
+  let p = onLoop(0); for (let d = .1; d < 120; d += .1) { const q = onLoop(d); assert.ok(Math.hypot(q[0] - p[0], q[1] - p[1]) < .11); p = q; }
+  for (const len of [2, 2.5, 4, 6]) { const l = lightsAt(len); assert.equal(l.length, 8); assert.ok(l.every((v, i) => v > (l[i - 1] ?? 0) && v < len - .4)); let was = -99; for (let s = 0; s <= len; s += .02) { const d = leaderAt(s, len); assert.ok(d >= was); was = d; } }
+});
+test('race floor: every station has a move, and no athlete ever breaks', () => {
+  for (const f of Object.values(FLOORS)) { assert.equal(f.stations.length, 8); for (const [, move] of f.stations) assert.ok(MOVES[move], move); }
+  for (const [name, move] of Object.entries(MOVES)) for (let s = 0; s < 8; s += .03) { const { at, pose, things } = move(s); assert.ok(Math.abs(at) < 2.4, name); for (const v of [pose, things.map(t => t.slice(1))].flat(9)) if (typeof v !== 'string') assert.ok(Number.isFinite(v), name); assert.ok(pose[0][1] > .1 && pose[3].every(f => f[1] >= 0), name); }
 });
 test('GPX and TCX', () => {
   assert.deepEqual(readGpx('<trkpt lat="1.5" lon="2.5"><ele>3</ele></trkpt><trkpt lon="4" lat="3"/>'), [[2.5, 1.5], [4, 3]]);
