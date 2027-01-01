@@ -138,6 +138,22 @@
       <div class="seg" id="recapLengths"></div>
     </fieldset>
 
+    <section class="for-one" aria-labelledby="bgTitle">
+      <h2 id="bgTitle">Background</h2>
+      <div class="seg" role="radiogroup" aria-labelledby="bgTitle">
+        <label><input type="radio" name="bg" value="land" checked><span>3D landscape</span></label>
+        <label><input type="radio" name="bg" value="clip"><span>My video</span></label>
+      </div>
+      <div id="clipPart" hidden>
+        <p class="row"><label class="quiet" id="clipPick"><input type="file" id="clipFile" accept="video/*,.mov,.mp4,.m4v" class="sr"><span>Choose a video</span></label><span class="note" id="clipName"></span></p>
+        <div id="clipMore" class="rows" hidden>
+          <label class="from"><b>Start at</b> <input type="range" id="clipStart" min="0" step="0.1" value="0"><output id="clipAt"></output></label>
+          <label class="toggle"><span><b>Keep my video's sound</b><span class="note" id="soundNote"></span></span><input type="checkbox" role="switch" id="sound" checked></label>
+        </div>
+        <p class="note" id="clipNote"></p>
+      </div>
+    </section>
+
     <div class="mix for-year">
       <fieldset>
         <legend>Length</legend>

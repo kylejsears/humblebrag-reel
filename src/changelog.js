@@ -1,6 +1,12 @@
 // What changed and when, newest first. The page shows this under "What's new", and the first entry is
 // the current version. Write for people making films: what they can now do, in plain words.
 export const RELEASES = [
+  { version: '1.6', date: '2026-12-31', title: 'Your own video', items: [
+    'Put your own video behind a race or workout film, with your route, numbers and race bib on top. Choose "My video" under Background.',
+    'Pick where the video starts, and whether to keep its sound.',
+    'Workouts without a route, like weights or a treadmill, can now be films too.',
+    'The Humblebrag line sits on the left, with the web address on the right.',
+  ] },
   { version: '1.5', date: '2026-12-31', title: 'One race or workout', items: [
     'Make a film of a single race or workout, 15 to 30 seconds long. Choose Race or Workout at the top of the page.',
     'Follow your route over the mountains while the distance, time and climbing count up, then see your fastest split or biggest climb.',

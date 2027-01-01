@@ -15,9 +15,14 @@ export const lengthName = n => n === 60 ? '1 minute' : `${n} seconds`;
  * A film of one activity. intro = the globe, stop = the fastest split or biggest climb, finish = the bib or the totals.
  * With nothing to stop for, the route gets that time.
  */
-const RECAPS = { 15: { intro: 2, stop: 9.5, finish: 12 }, 20: { intro: 2.5, stop: 12.5, finish: 16 }, 30: { intro: 3, stop: 20, finish: 25 } };
+const half = x => Math.round(x * 2) / 2, within = (x, lo, hi) => Math.min(hi, Math.max(lo, half(x)));
 export const RECAP_LENGTHS = [15, 20, 30];
-export function recapTimes(length = 20, stop = true) { const T = RECAPS[length] ?? RECAPS[length = 20]; return { length, intro: T.intro, stop: stop ? T.stop : T.finish, finish: T.finish }; }
+/** Over someone's own video, length can be any half-second from 6, because a clip may run out early. */
+export function recapTimes(length = 20, stop = true) {
+  if (!(length >= 6 && length <= 30)) length = 20;
+  const finish = length - within(length * .2, 2.5, 5);
+  return { length, intro: within(length * .12, 1, 3), stop: finish - (stop && length >= 12 ? within(length * .18, 2.5, 5) : 0), finish };
+}
 
 /** has(facts) says whether the year has enough of it to be worth showing off; why explains a no. */
 export const FOCUS = {
