@@ -151,15 +151,16 @@ export async function openStudio(canvas, T, s) {
   /** The contour wipe, centred on time c. */
   function wipe(t, c, half, seed) { const p = (t - c) / half; if (Math.abs(p) < 1) { wipeMat.uniforms.p.value = p; wipeMat.uniforms.seed.value = seed; paint3d(wipeScene); } }
 
-  /** One quiet line under everything else, above where Instagram puts its caption: what this is on the left, where to find it on the right. */
-  function mark() {
+  /** One quiet line under everything else, above where Instagram puts its caption: the name on the left.
+   * The web address fades in on the right once the last shot has begun, at time last. */
+  function mark(t, last) {
     if (s.mark === false) return;
     const y = 1592, size = 27, o = { w: 600, font: TEXT };
     faded(.72, () => {
       ctx.shadowColor = hexA(T.ink, .9); ctx.shadowBlur = 10;
       ctx.fillStyle = T.paper;
       ctx.beginPath(); for (const [i, [px, py]] of [[0, 21], [10, 3], [16, 12], [19, 8], [30, 21]].entries()) i ? ctx.lineTo(L + px, y - 21 + py) : ctx.moveTo(L + px, y - 21 + py); ctx.fill();
-      text(MARK.line, L + 40, y, size, o); text(MARK.address, R, y, size, { ...o, align: 'right' });
+      text(MARK.line, L + 40, y, size, o); ctx.globalAlpha *= easeOut((t - last - .5) / .6); text(MARK.address, R, y, size, { ...o, align: 'right' });
     });
   }
 

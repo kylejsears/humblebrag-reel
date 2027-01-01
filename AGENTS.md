@@ -54,7 +54,7 @@ Someone who has never used GitHub or a terminal. So:
 | `src/arena.js` | The race floor for HYROX and other hybrid fitness races: the hall, the stations and the athletes' movements |
 | `src/globe.js` | The globe: opening, flights and the map |
 | `src/themes.js` | **Colours** |
-| `src/mark.js` | The words of the small Humblebrag line on every film: what it is on the left, the web address on the right |
+| `src/mark.js` | The words of the small Humblebrag line on every film: the name on the left, and the web address fading in on the right in the last shot |
 | `src/changelog.js` | What's new, and the version number |
 | `src/export.js` | MP4 saving (WebCodecs through Mediabunny) |
 | `src/sample.js` | The made-up athlete |

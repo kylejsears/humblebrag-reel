@@ -189,7 +189,7 @@ export async function createRecap(canvas, act, points, show, s, onProgress = () 
         if (s.name) text(s.name.toUpperCase(), L, 1424 - str.length * size * .9 - 14 + (1 - k) * 60, 66, { sp: 2, max: R - L });
       });
     } else if (t < time.stop) routeShot(t); else if (t < time.finish) stopShot(t); else finishShot(t);
-    if (!clip) studio.wipe(t, time.intro, .4, 0); studio.mark();
+    if (!clip) studio.wipe(t, time.intro, .4, 0); studio.mark(t, time.finish);
   }
 
   // The playback bar shows the route's ups and downs in film time, with a flag where the bib lands.
