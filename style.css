@@ -232,10 +232,15 @@ select, .plan input { font: 400 16px/24px Barlow, sans-serif; min-height: 44px; 
 .plan input::placeholder { color: var(--soft); opacity: .8; }
 .plan .icon { background: none; border-color: transparent; }
 .plan .icon svg { fill: none; stroke: var(--soft); stroke-width: 1.5; }
-.check { display: grid; grid-template-columns: 20px 1fr; gap: 12px; padding: 20px; border-radius: 12px; background: var(--card); cursor: pointer; }
-.check input { width: 20px; height: 20px; margin: 2px 0 0; }
-.check .note { display: block; margin-top: 4px; }
-#nextPart .check { margin: 4px 0 16px; }
+.toggle { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 24px; align-items: center; }
+.toggle .note { display: block; margin-top: 4px; }
+.toggle label, label.toggle { cursor: pointer; }
+.rows > .toggle { padding: 12px 0; }
+.toggle input { position: relative; appearance: none; width: 44px; height: 26px; margin: 0; border-radius: 13px; background: color-mix(in srgb, var(--paper) 32%, var(--ink)); cursor: pointer; transition: background-color .15s var(--ease); }
+.toggle input::before { content: ""; position: absolute; left: 3px; top: 3px; width: 20px; height: 20px; border-radius: 50%; background: var(--ink); transition: transform .2s var(--ease); }
+.toggle input::after { content: ""; position: absolute; inset: -9px 0; } /* a full-size target for fingers */
+.toggle input:checked { background: var(--fresh); }
+.toggle input:checked::before { transform: translateX(18px); background: var(--on-fresh); }
 
 /* What's new */
 footer .text { font: inherit; color: inherit; }

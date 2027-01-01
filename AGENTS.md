@@ -64,7 +64,9 @@ Someone who has never used GitHub or a terminal. So:
 - Words, units and the Humblebrag line change instantly (`live()`), because `draw(t)` reads them each time. Year, length, what to show off, whether it ends on next year, colours, privacy and the set of races or places need a rebuild (`rebuildSoon()`).
 - A rebuild leaves the old film playing with a small "Updating your film" note, then dissolves to the new one (`keep` in `build()`). The big loading screen is only for a new export or year. Keep heavy work in `relief.js`, or the page will stutter.
 - Typing in a field moves the film to the moment that shows it. On phones the film shrinks and stays in view.
-- On phones the landing film sits between the headline and the button, sized so both fit on the first screen. Places and Next year start folded (`.fold`). Anything you tap is at least 44px tall.
+- On phones the landing film sits between the headline and the button, sized so both fit on the first screen. Places start folded (`.fold`). Anything you tap is at least 44px tall.
+- A plain on/off choice is one row under Options (`label.toggle` in `index.html`), not a card of its own. If it has more to fill in, it gets a section with the switch beside the heading, like "End on {next year}".
+- "Hide where I live" and the Humblebrag line start on for every new film (`ready()`) and are never remembered. Everything in `KEEP` is.
 - The page takes its colours from the chosen theme (`paintPage()`), so use the variables in `style.css`, not fixed colours.
 
 ## The film

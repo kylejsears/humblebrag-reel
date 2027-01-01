@@ -164,15 +164,21 @@
     </section>
 
     <section aria-labelledby="nextTitle" data-seek="29" id="nextPart">
-      <details class="fold" open>
-      <summary><h2 id="nextTitle">Next year</h2><span id="nextCount" class="note"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
-      <label class="check"><input type="checkbox" id="showNext" checked> <span><b id="showNextText">End on next year</b><span class="note">The film closes with what's coming up. Turn it off to end on this year's totals.</span></span></label>
+      <div class="toggle">
+        <div><h2 id="nextTitle"><label for="showNext">End on next year</label></h2><p class="note" id="nextNote"></p></div>
+        <input type="checkbox" role="switch" id="showNext" aria-describedby="nextNote" checked>
+      </div>
       <div id="next" class="rows"></div>
-      </details>
     </section>
 
-    <label class="check"><input type="checkbox" id="privacy" checked> <span><b>Hide where I live</b><span class="note">Leaves a blank circle around places you often start or finish, trims the ends off every route except featured races, and doesn't name your home town.</span></span></label>
-    <label class="check"><input type="checkbox" id="mark" checked> <span><b>Show the Humblebrag line</b><span class="note">A small line at the bottom of the film, so people can find this free tool and make their own.</span></span></label>
+    <!-- Simple on/off choices live here, one row each. Anything with more to fill in gets its own section. -->
+    <section aria-labelledby="optionsTitle">
+      <h2 id="optionsTitle">Options</h2>
+      <div class="rows">
+        <label class="toggle"><span><b>Hide where I live</b><span class="note">Blanks out places you often start or finish, trims the ends off every route except featured races, and doesn't name your home town.</span></span><input type="checkbox" role="switch" id="privacy" checked></label>
+        <label class="toggle"><span><b>Show the Humblebrag line</b><span class="note">A small line at the bottom, so people can find this free tool.</span></span><input type="checkbox" role="switch" id="mark" checked></label>
+      </div>
+    </section>
     <p><button type="button" class="text" id="restart">Use a different export</button></p>
   </form>
 

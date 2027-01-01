@@ -95,12 +95,12 @@ function ready(acts, files) {
   // In January the newest year has hardly begun, so offer the last full one.
   const pick = years.length > 1 && count[years[0]] < 15 && count[years[1]] > count[years[0]] ? years[1] : years[0];
   $('year').replaceChildren(...years.map(y => new Option(`${y} (${count[y]} activities)`, y, false, y === pick)));
-  $('year').disabled = years.length < 2; $('privacy').checked = true;
-  if (S.preset.name) { S.length = 30; S.focus = []; $('name').value = S.preset.name; store.showNext = store.mark = true; setNext(S.preset.next); foldNext(); } else restore();
+  $('year').disabled = years.length < 2; $('privacy').checked = $('mark').checked = true; // on for every new film, whatever was chosen last time
+  if (S.preset.name) { S.length = 30; S.focus = []; $('name').value = S.preset.name; store.showNext = true; setNext(S.preset.next); } else restore();
 }
 
 async function useYear() {
-  S.year = +$('year').value; $('yearText').textContent = S.year; $('nextTitle').textContent = `What's next in ${S.year + 1}`; $('showNextText').textContent = `End on ${S.year + 1}`;
+  S.year = +$('year').value; $('yearText').textContent = S.year; $('nextTitle').firstChild.textContent = `End on ${S.year + 1}`; foldNext();
   S.acts = S.all.filter(a => a.date.getFullYear() === S.year); let bad = 0;
   if (S.files) bad = await loadTracks(S.acts, S.files, p => busy('Reading your routes', p));
   const gps = S.acts.filter(a => a.track).length;
@@ -223,10 +223,8 @@ function planRow(r = { when: '', name: '' }) {
   name.onpaste = e => { const s = e.clipboardData.getData('text'); if (!/\n/.test(s.trim())) return; e.preventDefault(); setNext(`${nextText()}\n${s}`); live(); rows().at(-1).querySelector('input').focus({ preventScroll: true }); };
   return row;
 }
-/** Next year's races, counted beside the title so it says something while folded. */
-function countNext() { if (!store.showNext) { $('nextCount').textContent = 'Left out'; return; } const n = rows().filter(r => r.querySelector('input').value.trim()).length; $('nextCount').textContent = n ? `${n} ${n === 1 ? 'race' : 'races'}` : 'None yet'; }
 /** Keeps one empty row at the end, until there are seven. */
-function spare() { if (rows().length < MAX_NEXT && (rows().at(-1)?.querySelector('input').value ?? 'x')) $('next').append(planRow()); countNext(); }
+function spare() { if (rows().length < MAX_NEXT && (rows().at(-1)?.querySelector('input').value ?? 'x')) $('next').append(planRow()); }
 function setNext(s) { $('next').replaceChildren(...parseNext(s ?? '').map(planRow)); spare(); }
 
 /** "Apr  City Marathon" -> {when:'Apr', name:'City Marathon'}. Lines without a month still work. */
@@ -260,12 +258,12 @@ const store = { get name() { return $('name').value; }, set name(v) { $('name').
 for (const k of ['units', 'theme']) Object.defineProperty(store, k, { get: () => $('edit').elements[k].value, set: v => { for (const r of $('edit').elements[k]) if (r.value === v) r.checked = true; } });
 Object.defineProperties(store, { length: { get: () => S.length, set: v => { S.length = +v || 30; } }, focus: { get: () => S.focus.join(' '), set: v => { S.focus = String(v).split(' ').filter(Boolean); } } });
 for (const k of ['showNext', 'mark']) Object.defineProperty(store, k, { get: () => $(k).checked, set: v => { $(k).checked = v !== false; } });
-const KEEP = ['name', 'units', 'theme', 'next', 'length', 'focus', 'showNext', 'mark'];
+const KEEP = ['name', 'units', 'theme', 'next', 'length', 'focus', 'showNext'];
 /** The list of races only matters when the film ends on next year. */
-function foldNext() { $('next').hidden = !store.showNext; countNext(); }
+function foldNext() { $('next').hidden = !store.showNext; $('nextNote').textContent = store.showNext ? 'The film closes with what\'s coming up. Add your races, or leave it empty to keep them quiet.' : `The film closes on your ${S.year} totals.`; }
 function restore() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('humblebrag') ?? '{}'); } catch { /* storage is optional */ }
-  for (const k of KEEP) store[k] = o[k] ?? (k === 'name' || k === 'next' ? '' : k === 'showNext' || k === 'mark' ? true : store[k]); foldNext(); paintPage();
+  for (const k of KEEP) store[k] = o[k] ?? (k === 'name' || k === 'next' ? '' : k === 'showNext' ? true : store[k]); paintPage();
 }
 function remember() { if (S.preset.name) return; try { localStorage.setItem('humblebrag', JSON.stringify(Object.fromEntries(KEEP.map(k => [k, store[k]])))); } catch { /* storage is optional */ } }
 
@@ -331,7 +329,7 @@ $('edit').addEventListener('focusin', e => {
   }
   if (S.film && !building && t) { stop(); S.t = t; show(); }
 });
-// Phones start with the last two sections folded, to keep the page short.
+// Phones start with the places folded, to keep the page short.
 for (const d of document.querySelectorAll('.fold')) { d.open = !small.matches; d.addEventListener('toggle', () => { if (d.open) for (const e of [...d.children].slice(1)) appear(e); }); }
 function mini(on) { document.body.classList.toggle('mini', on); }
 /** Shrinks the film without moving what's under your finger. */
