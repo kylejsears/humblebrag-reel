@@ -3,13 +3,13 @@
 import * as THREE from '../vendor/three.min.js';
 import { clamp, lerp, smooth, easeOut, easeInOut, metres, mercX, mercY } from './geo.js';
 import { THEMES } from './themes.js';
-import { recapTimes } from './rules.js';
+import { recapTimes, checkRecap } from './rules.js';
 import { buildTerrain, frameFor } from './terrain.js';
 import { buildRibbons } from './ribbons.js';
 import { buildGlobe } from './globe.js';
 import { buildArena, FLOORS } from './arena.js';
 import { floorFor } from './strava.js';
-import { measure, highlightOf, seconds, paceKind } from './effort.js';
+import { measure, shotsOf, highlightOf, heartOf, seconds, paceKind } from './effort.js';
 import { openStudio, hms, num, W, H, L, R, COND, TEXT } from './studio.js';
 
 const BOTTOM = 1040; // where a chart stands
@@ -21,15 +21,19 @@ const reached = f => { let a = 0, b = 1; for (let i = 0; i < 24; i++) { const m 
 /**
  * act: the activity. points: readDetail(). show: mayShow(), true for each point that may be drawn.
  * s: { kind:'race'|'workout', name, units, theme, length, races:{id:{name,result,place}}, where, hideHome, mark,
+ *      focus: keys of HIGHLIGHTS to stop for, pulse: heart rate from readPulse(),
  *      clip: their own video from footage.js, shown instead of the globe and landscape }
  * Words, units and mark can change at any time. Anything else needs a new film.
  */
 export async function createRecap(canvas, act, points, show, s, onProgress = () => {}) {
   const clip = s.clip ?? null; if (clip && floorFor(act, s.races[act.id]?.name)) points = show = []; // a fitness race indoors: only its time means anything
   const T = THEMES[s.theme] ?? THEMES.alpenglow, race = s.kind === 'race', color = race ? T.race : T.fresh;
-  const m = measure(points, act, race), stops = {}, stopFor = metric => points.length > 1 && !floorNow() ? stops[metric] ??= highlightOf(m, metric, act.type) : null;
+  const m = measure(points, act, race), heart = heartOf(s.pulse, act), known = {}, shots = metric => known[metric] ??= shotsOf(m, metric, act.type, heart);
   const words = () => s.races[act.id] ?? {}, title = () => words().name || act.name, floorNow = () => race && !clip ? floorFor(act, words().name) : '';
-  const time = recapTimes(s.length, !!stopFor(false)), run = { from: time.intro + .2, to: time.stop - .5 }, slam = time.finish + .5;
+  // A fitness race has no route to measure, so heart rate is the only thing it can stop for.
+  const offers = key => (key === 'hr' || !floorNow()) && !!shots(false)[key], rule = checkRecap(offers, s.length, s.focus), best = floorNow() ? null : highlightOf(m, false, act.type);
+  const stops = rule.focus.length ? rule.focus : best && rule.max ? [best.kind] : [];
+  const time = recapTimes(s.length, stops.length), each = (time.finish - time.stop) / (stops.length || 1), run = { from: time.intro + .2, to: time.stop - .5 }, slam = time.finish + .5;
   let metric, dU, cU; const far = d => metric ? d / 1000 : d / 1609.344, high = d => metric ? d : d * 3.28084;
 
   // The pieces of route that may be drawn. A hidden stretch leaves a gap, never a straight line across it.
@@ -135,22 +139,57 @@ export async function createRecap(canvas, act, points, show, s, onProgress = () 
     header(1); hud(u);
   }
 
+  /** One bar for every mile or kilometre, taller for faster. hot(split) says which are in the bright colour. Returns where a given speed would reach, from 0 to 1. */
+  function bars({ all, best }, u, TOP, hot, numbered) {
+    const wide = (R - L) / all.length, slow = Math.max(...all.map(x => x.secs)), speed = secs => best.secs / secs, low = speed(slow) * .6, room = BOTTOM - TOP - 130, share = secs => (speed(secs) - low) / (1 - low);
+    all.forEach((x, i) => {
+      const on = easeOut((u - .02 - i / all.length * .4) / .2), lit = hot(x), tall = room * share(x.secs) * on, gap = Math.min(8, wide * .14), round = Math.min(8, wide / 4);
+      ctx.fillStyle = lit ? color : hexA(T.settled, .55); ctx.beginPath(); ctx.roundRect(L + i * wide + gap, BOTTOM - 54 - tall, wide - gap * 2, Math.max(4, tall), [round, round, 0, 0]); ctx.fill();
+      if (x === numbered || (i === 0 || i === all.length - 1) && (!numbered || Math.abs(i - all.indexOf(numbered)) * wide > 70)) text(String(x.to), L + (i + .5) * wide, BOTTOM, 40, { align: 'center', a: x === numbered ? 1 : .7, color: x === numbered ? color : T.paper });
+    });
+    return secs => BOTTOM - 54 - room * clamp(share(secs));
+  }
+  /** A dashed line for an average, drawn from left to right. */
+  function average(y, k) { if (k <= 0) return; ctx.save(); ctx.lineCap = 'butt'; ctx.setLineDash([22, 12]); for (const [w, c] of [[12, hexA(T.ink, .6)], [5, T.paper]]) { ctx.lineWidth = w; ctx.strokeStyle = c; ctx.beginPath(); ctx.moveTo(L, y); ctx.lineTo(lerp(L, R, k), y); ctx.stroke(); } ctx.restore(); }
+
+  /** Heart rate through the activity. A gap in the readings is a gap in the line. */
+  function pulseLine({ avg, max, curve }, k, t, TOP) {
+    const real = curve.filter(v => v != null), lo = Math.min(...real), hi = Math.max(max, lo + 20), floor = BOTTOM - 20, X = i => L + (R - L) * i / (curve.length - 1), Y = v => floor - (floor - TOP - 50) * (v - lo) / (hi - lo), end = k * (curve.length - 1);
+    const pts = []; for (let i = 0; i <= Math.floor(end); i++) pts.push(curve[i] == null ? null : [X(i), Y(curve[i])]);
+    const a = Math.floor(end), b = a + 1; if (b < curve.length && curve[a] != null && curve[b] != null) pts.push([X(end), Y(lerp(curve[a], curve[b], end - a))]);
+    ctx.save(); ctx.lineJoin = ctx.lineCap = 'round'; const g = ctx.createLinearGradient(0, TOP, 0, BOTTOM); g.addColorStop(0, hexA(color, .5)); g.addColorStop(1, hexA(color, .04));
+    for (let i = 0; i < pts.length; i++) {
+      if (!pts[i]) continue; let n = i; while (pts[n + 1]) n++; const part = pts.slice(i, n + 1), path = () => { ctx.beginPath(); for (const p of part) ctx.lineTo(...p); };
+      path(); ctx.lineTo(part.at(-1)[0], BOTTOM); ctx.lineTo(part[0][0], BOTTOM); ctx.fillStyle = g; ctx.fill(); path(); ctx.lineWidth = 9; ctx.strokeStyle = color; ctx.stroke(); i = n;
+    }
+    ctx.restore(); const head = pts.at(-1); if (head && k < 1) dot(...head, t, .7);
+    return Y(avg);
+  }
+  /** With only an average to go on, a heart that beats at that rate. */
+  function heartShape(avg, t, TOP) {
+    const beat = t * avg / 60 % 1, k = (1 + .09 * Math.exp(-beat * 7)) * (BOTTOM - TOP) / 600, x = (L + R) / 2, y = (TOP + BOTTOM) / 2; ctx.save(); ctx.translate(x, y); ctx.scale(k, k); ctx.fillStyle = color;
+    ctx.beginPath(); ctx.moveTo(0, 210); ctx.bezierCurveTo(-90, 130, -230, 40, -230, -80); ctx.bezierCurveTo(-230, -215, -60, -245, 0, -115); ctx.bezierCurveTo(60, -245, 230, -215, 230, -80); ctx.bezierCurveTo(230, 40, 90, 130, 0, 210); ctx.fill(); ctx.restore();
+  }
+
   function stopShot(t) {
-    const u = (t - time.stop) / (time.finish - time.stop), k = easeInOut(u / .55), h = stopFor(metric) ?? stopFor(!metric); if (!h) return routeShot(time.stop - .01);
+    const n = Math.min(stops.length - 1, Math.floor((t - time.stop) / each)), u = (t - time.stop - n * each) / each, k = easeInOut(u / .55), h = offers(stops[n]) && shots(metric)[stops[n]]; if (!h) return routeShot(time.stop - .01);
     const TOP = clip ? 720 : 440; if (clip) { scrim(560, 1100, .9); header(1); } else { scrim(300, 1150, .92); header(1, 0); } let head, big, unit, line;
-    if (h.kind === 'climb') {
-      const { gain, from, to, dist } = h.climb; profile(BOTTOM, BOTTOM - TOP - 60, from, lerp(from, to, k));
-      for (const [v, a] of [[m.low, 0], [m.high, 1]]) text(`${num(high(v))} ${cU}`, R, lerp(BOTTOM - 14, TOP + 30, a), 40, { align: 'right', a: .8 });
-      [head, big, unit, line] = ['Biggest climb', num(high(gain * k)), metric ? 'metres up' : 'feet up', `${far(dist).toFixed(1)} ${dU} at ${Math.round(gain / dist * 100)}%`];
+    const sides = (low, high) => { for (const [v, a] of [[low, 0], [high, 1]]) text(v, R, lerp(BOTTOM - 14, TOP + 30, a), 40, { align: 'right', a: .8 }); };
+    if (h.kind === 'climb' || h.kind === 'gain') {
+      const { from, to, dist, gain } = h.climb ?? { from: 0, to: 1 }; profile(BOTTOM, BOTTOM - TOP - 60, from, lerp(from, to, k)); sides(`${num(high(m.low))} ${cU}`, `${num(high(m.high))} ${cU}`);
+      [head, big, unit, line] = h.climb ? ['Biggest climb', num(high(gain * k)), '', `${far(dist).toFixed(1)} ${dU} at ${Math.round(gain / dist * 100)}%`]
+        : ['Total climbing', num(high(m.at(k).gain)), '', high(m.totals.loss) >= 10 ? `And ${num(high(m.totals.loss))} ${metric ? 'metres' : 'feet'} down` : ''];
+      unit = metric ? 'metres up' : 'feet up';
+    } else if (h.kind === 'pace') {
+      const secs = total(), y = bars(h.splits, u, TOP, () => false), unitDist = h.splits.step * (h.splits.metric ? 1000 : 1609.344); average(y(secs / m.totals.dist * unitDist), easeInOut((u - .3) / .3));
+      const p = pace(secs, m.totals.dist); [head, big, unit, line] = [`Average ${paceKind(act.type)}`, p[0], p[1], `${far(m.totals.dist).toFixed(1)} ${dU} in ${clock(secs)}`];
+    } else if (h.kind === 'hr') {
+      const { avg, max, curve } = h.heart; if (curve) { const y = pulseLine(h.heart, k, t, TOP); average(y, easeInOut((u - .3) / .3)); } else heartShape(avg, t, TOP);
+      [head, big, unit, line] = ['Average heart rate', num(avg * (curve ? 1 : k)), 'bpm', max - avg >= 1 ? `Peaked at ${Math.round(max)}` : ''];
     } else {
-      const { step, all, best } = h.splits, each = (R - L) / all.length, slow = Math.max(...all.map(x => x.secs)), speed = x => best.secs / x.secs, low = speed({ secs: slow }) * .6;
-      all.forEach((x, i) => {
-        const on = easeOut((u - .02 - i / all.length * .4) / .2), hot = x === best, tall = (BOTTOM - TOP - 130) * (speed(x) - low) / (1 - low) * on, gap = Math.min(8, each * .14);
-        ctx.fillStyle = hot ? color : hexA(T.settled, .55); ctx.beginPath(); ctx.roundRect(L + i * each + gap, BOTTOM - 54 - tall, each - gap * 2, Math.max(4, tall), [Math.min(8, each / 4), Math.min(8, each / 4), 0, 0]); ctx.fill();
-        if (hot || i === 0 || i === all.length - 1) if (hot || Math.abs(i - all.indexOf(best)) * each > 70) text(String(x.to), L + (i + .5) * each, BOTTOM, 40, { align: 'center', a: hot ? 1 : .7, color: hot ? color : T.paper });
-      });
-      const name = metric ? 'kilometre' : 'mile', p = pace(best.secs, step * (metric ? 1000 : 1609.344)) ?? [hms(best.secs), ''];
-      [head, big, unit, line] = [`Fastest ${step > 1 ? `${step} ${name}s` : name}`, p[0], p[1], step > 1 ? `From ${name} ${best.from} to ${best.to}` : `${name[0].toUpperCase() + name.slice(1)} ${best.to} of ${far(m.totals.dist).toFixed(1).replace(/\.0$/, '')}`];
+      const { step, best, metric: inKm } = h.splits; bars(h.splits, u, TOP, x => x === best, best);
+      const name = inKm ? 'kilometre' : 'mile', p = pace(best.secs, step * (inKm ? 1000 : 1609.344)) ?? [hms(best.secs), ''], whole = m.totals.dist / (inKm ? 1000 : 1609.344);
+      [head, big, unit, line] = [`Fastest ${step > 1 ? `${step} ${name}s` : name}`, p[0], p[1], step > 1 ? `From ${name} ${best.from} to ${best.to}` : `${name[0].toUpperCase() + name.slice(1)} ${best.to} of ${whole.toFixed(1).replace(/\.0$/, '')}`];
     }
     faded(easeOut(u / .1), () => { text(head.toUpperCase(), L, 1168, 72, { sp: 2, max: R - L }); const w = text(big, L - 4, 1390, 236, { w: 800, color, max: 580 }); text(unit, L + w + 16, 1390, 92, { max: R - L - w - 16 }); });
     faded((u - .4) / .12, () => text(line, L, 1488, 62, { w: 600, max: R - L }));
@@ -195,5 +234,5 @@ export async function createRecap(canvas, act, points, show, s, onProgress = () 
   // The playback bar shows the route's ups and downs in film time, with a flag where the bib lands.
   const heights = Array.from({ length: 240 }, (_, i) => { const t = i / 239 * time.length; if (t < time.intro || t > time.stop) return 0; const u = (t - run.from) / (run.to - run.from), edge = Math.min(1, (t - time.intro) * 3, (time.stop - t) * 3); return (hills && !floorNow() ? .12 + .75 * hills[Math.round(travelled(u) * (BINS - 1))] : .4) * edge; });
   const beats = race ? [{ kind: 'race', race: act, slam, t0: time.finish, t1: time.length }] : [];
-  return { draw, timeline: { time, beats, heights, acts: [act], races: race ? [act] : [], away: [], home: null }, flat, drawn, clip, dispose: studio.dispose };
+  return { draw, timeline: { time, beats, heights, acts: [act], races: race ? [act] : [], away: [], home: null }, flat, drawn, clip, canvas, offers, cover: time.length - .5, dispose: studio.dispose };
 }

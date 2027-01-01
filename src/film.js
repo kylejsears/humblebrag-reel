@@ -272,5 +272,5 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
     studio.mark(t, tl.wipes.includes(FILM.teaser) ? FILM.teaser : FILM.finale);
   }
 
-  return { draw, timeline: tl, flat, sets: sets.size, dispose };
+  return { draw, timeline: tl, flat, sets: sets.size, canvas, cover: (FILM.teaser < FILM.length ? FILM.teaser : FILM.length) - .25, dispose };
 }

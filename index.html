@@ -47,9 +47,11 @@
   <p class="caption only-landing">Sample film. Made-up athlete, real mountains</p>
   <div class="save not-landing">
     <button type="button" class="main" id="save" disabled>Save video</button>
+    <button type="button" class="quiet cover" id="cover" disabled>Save cover picture</button>
     <button type="button" class="quiet" id="cancel" hidden>Cancel</button>
     <progress id="saveBar" max="1" value="0" aria-label="Saving" hidden></progress>
     <p id="saveNote" class="caption">1080 × 1920 MP4, no sound</p>
+    <p id="coverNote" class="caption" role="status" hidden></p>
     <p id="flat" class="caption warn" hidden>Some mountain data didn't download, so part of the film is flat. Check your connection and turn off any ad blocker for this page. <button type="button" class="text" id="redraw">Try again</button></p>
   </div>
 </section>
@@ -136,6 +138,11 @@
     <fieldset class="for-one">
       <legend>Length</legend>
       <div class="seg" id="recapLengths"></div>
+    </fieldset>
+    <fieldset class="for-one">
+      <legend>Show off</legend>
+      <div class="chips" id="shows"></div>
+      <p class="note" id="showNote"></p>
     </fieldset>
 
     <section class="for-one" aria-labelledby="bgTitle">
@@ -225,7 +232,8 @@
       <li>Post it anywhere that takes vertical video.</li>
       <li>Add a song there. The cuts land on the beat of anything at 120 BPM.</li>
     </ol>
-    <p class="row"><a id="download" class="main" role="button">Save another copy</a><button type="button" class="quiet" id="keepEditing">Keep editing</button></p>
+    <p class="row"><a id="download" class="main" role="button">Save another copy</a><button type="button" class="quiet cover">Save cover picture</button><button type="button" class="quiet" id="keepEditing">Keep editing</button></p>
+    <p class="note" id="savedCover" role="status" hidden></p>
   </div>
 
 <footer>

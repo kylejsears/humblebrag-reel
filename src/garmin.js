@@ -3,7 +3,7 @@
 // "summarizedActivities" files. Garmin documents none of this and folder names have changed over the
 // years, so files are found by what they are, not by where they are.
 // It also takes activities saved one at a time, from Garmin, Strava or anywhere else: FIT, GPX or TCX.
-// The export also holds sleep, heart rate and other health records. Those are skipped.
+// The export also holds sleep, daily heart rate and other health records. Those are skipped. Only what was recorded during an activity is read.
 import { gunzipSync } from '../vendor/fflate.min.js';
 import { openZip } from './files.js';
 import { readFitSummary, readDetail } from './tracks.js';
@@ -40,7 +40,7 @@ export function parseSummary(o) {
   const marked = +o.eventTypeId === RACE;
   return {
     id: `g${o.activityId ?? +date}`, date, name, type, elapsed, moving: num(o.movingDuration) / 1000 || timer || elapsed,
-    dist: num(o.distance) / 100, gain: num(o.elevationGain) / 100, race: marked || looksLikeRace(name), marked, file: '', track: null,
+    dist: num(o.distance) / 100, gain: num(o.elevationGain) / 100, loss: num(o.elevationLoss) / 100, hr: num(o.avgHr), hrMax: num(o.maxHr), race: marked || looksLikeRace(name), marked, file: '', track: null,
   };
 }
 
@@ -56,7 +56,7 @@ export function foldLegs(acts) {
   const end = a => +a.date + a.elapsed * 1000, gone = new Set();
   for (const whole of acts.filter(a => /^multi ?sport/i.test(a.type))) {
     const legs = acts.filter(a => a !== whole && !/^multi ?sport/i.test(a.type) && +a.date >= +whole.date - 2000 && end(a) <= end(whole) + 2000);
-    for (const k of ['dist', 'gain']) whole[k] ||= legs.reduce((s, l) => s + l[k], 0);
+    for (const k of ['dist', 'gain', 'loss']) whole[k] ||= legs.reduce((s, l) => s + l[k], 0);
     if (legs.some(l => l.marked)) whole.marked = whole.race = true;
     for (const l of legs) gone.add(l);
   }

@@ -12,16 +12,32 @@ export const LENGTHS = [20, 30, 45, 60];
 export const lengthName = n => n === 60 ? '1 minute' : `${n} seconds`;
 
 /**
- * A film of one activity. intro = the globe, stop = the fastest split or biggest climb, finish = the bib or the totals.
- * With nothing to stop for, the route gets that time.
+ * A film of one activity. intro = the globe, stop = the things being shown off, one after the other for the same time each,
+ * finish = the bib or the totals. With nothing to stop for, the route gets that time.
  */
 const half = x => Math.round(x * 2) / 2, within = (x, lo, hi) => Math.min(hi, Math.max(lo, half(x)));
 export const RECAP_LENGTHS = [15, 20, 30];
 /** Over someone's own video, length can be any half-second from 6, because a clip may run out early. */
-export function recapTimes(length = 20, stop = true) {
+export function recapTimes(length = 20, stops = 1) {
   if (!(length >= 6 && length <= 30)) length = 20;
-  const finish = length - within(length * .2, 2.5, 5);
-  return { length, intro: within(length * .12, 1, 3), stop: finish - (stop && length >= 12 ? within(length * .18, 2.5, 5) : 0), finish };
+  const finish = length - within(length * .2, 2.5, 5), n = Math.min(stops, recapMax(length)), each = within(length * [0, .18, .126, .1][n], 2.5, 5);
+  return { length, intro: within(length * .12, 1, 3), stop: finish - n * each, finish };
+}
+/** How many things a film of one activity has time to stop for. */
+export const recapMax = length => length >= 25 ? 3 : length >= 18 ? 2 : length >= 12 ? 1 : 0;
+
+/** What a film of one race or workout can show off, in the order it appears. why explains a no. */
+export const HIGHLIGHTS = {
+  gain: { label: () => 'Total climbing', why: 'needs heights and at least 30 m of climbing' },
+  climb: { label: () => 'Biggest climb', why: 'needs a climb of at least 50 m' },
+  pace: { label: (metric, wheels) => wheels ? 'Average speed' : 'Average pace', why: 'needs times and a route of at least 2 km, and isn\'t for swims' },
+  split: { label: metric => metric ? 'Fastest kilometre' : 'Fastest mile', why: 'needs times and a route of at least 2 km, and isn\'t for swims' },
+  hr: { label: () => 'Heart rate', why: 'wasn\'t recorded, or isn\'t in this file' },
+};
+/** The same as check(), for one activity. has(key) says whether the activity has it. */
+export function checkRecap(has, length, wish = []) {
+  const max = recapMax(length), fits = [...new Set(wish)].filter(k => HIGHLIGHTS[k] && has(k)).slice(0, max), keys = Object.keys(HIGHLIGHTS), focus = keys.filter(k => fits.includes(k));
+  return { max, focus, focuses: keys.map(key => ({ key, why: !has(key) ? HIGHLIGHTS[key].why : !max || max > 1 && focus.length >= max && !focus.includes(key) ? 'full' : '' })) };
 }
 
 /** has(facts) says whether the year has enough of it to be worth showing off; why explains a no. */

@@ -37,7 +37,7 @@ const session = (ms, secs, km, sport = 1, name = '') => [18, [[2, 4, fitTime(ms)
 const activity = (ms, secs, km, lon, ...rest) => fit([[0, [[0, 1, 4], [4, 4, fitTime(ms)]]], point(lon, 42), point(lon + .01, 42.01), point(lon + .02, 42), session(ms, secs, km, ...rest)]);
 const sleep = fit([[0, [[0, 1, 49], [4, 4, fitTime(T0)]]], session(T0, 100, 1)]);
 
-const entry = (activityId, name, activityType, ms, secs, km, more = {}) => ({ activityId, name, activityType, startTimeGmt: ms, duration: secs * 1000, elapsedDuration: secs * 1000, distance: km * 1e5, elevationGain: 24800, eventTypeId: 9, ...more });
+const entry = (activityId, name, activityType, ms, secs, km, more = {}) => ({ activityId, name, activityType, startTimeGmt: ms, duration: secs * 1000, elapsedDuration: secs * 1000, distance: km * 1e5, elevationGain: 24800, elevationLoss: 24500, avgHr: 151, maxHr: 176, eventTypeId: 9, ...more });
 const list = [
   entry(1, 'Hopkinton Running', 'running', T0, 11000, 42.2, { eventTypeId: 1 }),
   entry(2, 'Lunch Yoga', 'yoga', T0 + 864e5, 3600, 0),
@@ -55,7 +55,7 @@ test('Garmin: names and totals meet their recordings, stored or squeezed, whatev
     const zip = await openZip(full(level, folder)); assert.ok(isGarmin(zip)); assert.ok(!hasActivitiesCsv(zip));
     const { acts, files } = await readGarmin(zip); assert.deepEqual(acts.map(a => a.name), ['Hopkinton Running', 'Lunch Yoga', 'City Tri']);
     const [run, yoga, tri] = acts;
-    assert.equal(+run.date, T0); assert.equal(run.dist, 42200); assert.equal(run.elapsed, 11000); assert.equal(run.gain, 248); assert.ok(run.race && run.marked);
+    assert.equal(+run.date, T0); assert.equal(run.dist, 42200); assert.equal(run.elapsed, 11000); assert.deepEqual([run.gain, run.loss, run.hr, run.hrMax], [248, 245, 151, 176]); assert.ok(run.race && run.marked);
     assert.equal(yoga.file, ''); assert.equal(tri.dist, 21000);
     assert.equal(await loadTracks(acts, files), 0);
     assert.equal(run.track.length, 3); assert.ok(Math.abs(run.track[0][0] + 71.5) < 1e-6); assert.ok(Math.abs(tri.track[0][0] - 5) < 1e-6); assert.equal(yoga.track, null);

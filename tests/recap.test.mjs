@@ -1,14 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { measure, highlightOf, seconds, paceKind } from '../src/effort.js';
-import { readDetail } from '../src/tracks.js';
-import { mayShow, knowsHome } from '../src/strava.js';
+import { measure, highlightOf, shotsOf, heartOf, seconds, paceKind } from '../src/effort.js';
+import { readDetail, readPulse, readFitSummary } from '../src/tracks.js';
+import { mayShow, knowsHome, readActivities, loadDetail } from '../src/strava.js';
 import { readGarmin, isGarmin, textSummary } from '../src/garmin.js';
 import { openFileList } from '../src/files.js';
-import { RECAP_LENGTHS, recapTimes } from '../src/rules.js';
+import { RECAP_LENGTHS, HIGHLIGHTS, recapTimes, recapMax, checkRecap } from '../src/rules.js';
 import { firstPick, choices, canFilm, slug } from '../src/recap-editor.js';
 import { clipLength, SHORTEST } from '../src/footage.js';
-import { sampleData, sampleDetail } from '../src/sample.js';
+import { sampleData, sampleDetail, samplePulse } from '../src/sample.js';
 import { metres } from '../src/geo.js';
 import { ridgeHeights } from '../src/ridge.js';
 
@@ -93,4 +93,39 @@ test('own video: any clip length gives a film that fits it, with time for every 
     const t = recapTimes(n); assert.ok(t.length === n && t.intro >= 1 && t.stop - t.intro >= 2 && t.finish >= t.stop && n - t.finish >= 2.5); for (const x of Object.values(t)) assert.equal(x * 2 % 1, 0);
   }
   assert.deepEqual(RECAP_LENGTHS.map(n => Object.values(recapTimes(n))), [[15, 2, 9.5, 12], [20, 2.5, 12.5, 16], [30, 3, 20, 25]]);
+});
+
+test('recap: several things to show off each get the same time, on the beat', () => {
+  for (let n = SHORTEST; n <= 30; n += .5) for (let k = 0; k <= 4; k++) { const t = recapTimes(n, k), shown = Math.min(k, recapMax(n)), each = shown ? (t.finish - t.stop) / shown : 2.5; assert.ok(each >= 2.5 && each * 2 % 1 === 0 && t.stop - t.intro >= 4.5 || !shown && t.stop === t.finish, `${n} ${k} ${each}`); }
+  assert.deepEqual(RECAP_LENGTHS.map(recapMax), [1, 2, 3]);
+});
+test('recap: only what the activity has can be shown off, in a set order', () => {
+  const all = () => true, c = checkRecap(all, 20, ['hr', 'gain', 'split', 'nonsense']); assert.deepEqual([c.focus, c.max], [['gain', 'hr'], 2]); assert.equal(c.focuses.find(f => f.key === 'split').why, 'full');
+  assert.deepEqual(checkRecap(k => k !== 'hr', 15, ['hr', 'pace']).focus, ['pace']); assert.deepEqual(checkRecap(all, 8, ['pace']).focus, []);
+  const keys = (pts, type, heart) => Object.keys(shotsOf(measure(pts), false, type, heart)), hills = line(8000, undefined, d => 100 + d / 20);
+  assert.deepEqual(keys(hills, 'Run', { avg: 150 }), Object.keys(HIGHLIGHTS)); assert.deepEqual(keys(line(8000), 'Run'), ['pace', 'split']); assert.deepEqual(keys(hills, 'Swim'), ['gain', 'climb']); assert.deepEqual(keys([], 'Gym', { avg: 120 }), ['hr']);
+  const short = measure(line(2500)); for (const metric of [true, false]) assert.equal(shotsOf(short, metric, 'Run').split.splits.metric, true); // too short for two miles
+  assert.notEqual(highlightOf(measure(hills), true, 'Run').kind, 'hr');
+});
+test('recap: descent is the file\'s own, or whatever went up and did not stay up', () => {
+  const m = h => measure(line(6000, undefined, h)).totals; near(m(d => 100 + Math.min(d, 6000 - d) / 10).loss, 300, 12); near(m(d => 100 + d / 20).loss, 0, 6); assert.equal(measure(line(6000, undefined, d => d / 20), { loss: 42 }).totals.loss, 42); assert.equal(measure(line(6000)).totals.loss, 0);
+});
+test('heart rate: read from GPX, TCX and FIT, with or without a position', () => {
+  assert.deepEqual(readPulse('a.gpx', bytes(gpx(line(20, () => 5)))), [0, 2, 4].map(s => ({ time: T0 + s * 1000, hr: 150 })));
+  assert.deepEqual(readPulse('a.gpx', bytes(gpx(line(10, () => 5)).replaceAll('hr>', 'gpxtpx:hr>'))).map(p => p.hr), [150, 150]);
+  assert.deepEqual(readPulse('a.tcx', bytes('<Trackpoint><Time>2026-04-20T14:00:00Z</Time><HeartRateBpm xsi:type="x"><Value>141</Value></HeartRateBpm></Trackpoint><Trackpoint><Time>2026-04-20T14:00:01Z</Time></Trackpoint>')), [{ time: T0, hr: 141 }]);
+  const le = (n, k) => Array.from({ length: k }, (_, i) => Math.floor(n / 256 ** i) & 255), at = (T0 - Date.UTC(1989, 11, 31)) / 1000, file = body => Uint8Array.from([14, 32, 0, 0, ...le(body.length, 4), 0x2e, 0x46, 0x49, 0x54, 0, 0, ...body, 0, 0]);
+  assert.deepEqual(readPulse('a.fit', file([0x40, 0, 0, ...le(20, 2), 2, 253, 4, 0, 3, 1, 0, 0, ...le(at, 4), 133, 0, ...le(at + 5, 4), 255, 0, ...le(at + 9, 4), 135])), [{ time: T0, hr: 133 }, { time: T0 + 9000, hr: 135 }]);
+  const s = readFitSummary(file([0x40, 0, 0, ...le(18, 2), 6, 2, 4, 0, 7, 4, 0, 16, 1, 0, 17, 1, 0, 22, 2, 0, 23, 2, 0, 0, ...le(at, 4), ...le(6e5, 4), 148, 181, ...le(300, 2), ...le(280, 2)])); assert.deepEqual([s.hr, s.hrMax, s.gain, s.loss], [148, 181, 300, 280]);
+});
+test('heart rate: averaged over time, never across a gap, and left out when there is none', () => {
+  const run = (from, secs, hr) => Array.from({ length: secs + 1 }, (_, i) => ({ time: T0 + (from + i) * 1000, hr })), two = heartOf([...run(0, 300, 120), ...run(900, 300, 160)]);
+  near(two.avg, 140, .5); assert.equal(two.max, 160); assert.ok(two.curve.includes(null) && two.curve[0] === 120 && two.curve.at(-1) === 160);
+  assert.equal(heartOf([]), null); assert.equal(heartOf(run(0, 300, 255)), null); assert.equal(heartOf(run(0, 20, 120)), null); assert.deepEqual(heartOf([], { hr: 151, hrMax: 178 }), { avg: 151, max: 178, curve: null }); assert.equal(heartOf(run(0, 300, 120), { hr: 125 }).avg, 125);
+  for (const a of sampleData(2026).acts.slice(0, 40)) { const h = heartOf(samplePulse(a), a); assert.ok(h.avg > 100 && h.avg < 185 && h.max < 200 && h.curve.every(Number.isFinite), `${a.name} ${h.avg} ${h.max}`); }
+});
+test('heart rate and descent come through a Strava export', async () => {
+  const csv = 'Activity ID,Activity Date,Activity Name,Activity Type,Elapsed Time,Distance,Max Heart Rate,Filename,Moving Time,Distance,Elevation Gain,Elevation Loss,Max Heart Rate,Average Heart Rate\n1,"Apr 20, 2026, 2:00:00 PM",Town Run,Run,100,0.3,170,activities/1.gpx,100,300,10,12,170,149.5\n';
+  const files = openFileList([new File([csv], 'activities.csv'), Object.defineProperty(new File([gpx(line(300))], '1.gpx'), 'relPath', { value: 'activities/1.gpx' })]), [a] = await readActivities(files);
+  assert.deepEqual([a.hr, a.hrMax, a.loss], [149.5, 170, 12]); const d = await loadDetail(a, files); assert.ok(d.points.length === 31 && d.pulse.length === 31);
 });

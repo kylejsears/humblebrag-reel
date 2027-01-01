@@ -1,7 +1,9 @@
 // What changed and when, newest first. The page shows this under "What's new", and the first entry is
 // the current version. Write for people making films: what they can now do, in plain words.
 export const RELEASES = [
-  { version: '1.7', date: '2026-12-31', title: 'A quieter Humblebrag line', items: [
+  { version: '1.7', date: '2027-01-01', title: 'Show off what you like', items: [
+    'Choose what a race or workout film shows off: total climbing, your biggest climb, average pace, your fastest mile or kilometre, or your heart rate. Longer films fit up to three.',
+    'Save a cover picture to go with your film. It\'s a still of your race bib or your totals.',
     'The line at the bottom of films is now just the name. The web address fades in at the end.',
   ] },
   { version: '1.6', date: '2026-12-31', title: 'Your own video', items: [

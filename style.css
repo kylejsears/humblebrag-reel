@@ -178,6 +178,7 @@ legend { font-size: 20px; line-height: 24px; margin-bottom: 12px; }
 .mix { display: grid; gap: 24px; }
 .mix .note { margin-top: 12px; }
 .mix > .note { margin: 0; padding-left: 12px; border-left: 2px solid var(--fresh); }
+.chips + .note { margin-top: 12px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips label { cursor: pointer; }
 .chips input { position: absolute; opacity: 0; pointer-events: none; }
@@ -309,6 +310,7 @@ footer .text { font: inherit; color: inherit; }
   .mini .frame { grid-row: 1 / 4; }
   .mini .transport { grid-row: 2; }
   .mini .save { grid-row: 3; }
+  .mini :is(#cover, #coverNote) { display: none; }
   .mini #status { padding: 0 8px 12px; }
   .mini .range { height: 32px; margin-bottom: 8px; }
   .mini #updating { padding: 6px; bottom: 10px; }

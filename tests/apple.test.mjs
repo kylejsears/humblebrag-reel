@@ -8,6 +8,7 @@ const XML = `<?xml version="1.0"?><!DOCTYPE HealthData [<!ELEMENT Workout ((Meta
  <MetadataEntry key="HKElevationAscended" value="12345 cm"/>
  <WorkoutStatistics type="HKQuantityTypeIdentifierActiveEnergyBurned" sum="2000" unit="kcal"/>
  <WorkoutStatistics type="HKQuantityTypeIdentifierDistanceWalkingRunning" sum="26.2" unit="mi"/>
+ <WorkoutStatistics type="HKQuantityTypeIdentifierHeartRate" average="152.4" minimum="90" maximum="177" unit="count/min"/>
  <WorkoutRoute sourceName="W"><FileReference path="/workout-routes/route_2026-12-06_10.05am.gpx"/></WorkoutRoute>
 </Workout>
 <Workout workoutActivityType="HKWorkoutActivityTypeTraditionalStrengthTraining" duration="45" durationUnit="min" startDate="2026-12-08 18:00:00 -0800" endDate="2026-12-08 18:45:00 -0800"/>
@@ -22,6 +23,7 @@ test('Apple Health: workouts, units, routes and duplicates, however the file is 
     assert.equal(run.date.toISOString(), '2026-12-06T15:00:00.000Z'); assert.equal(run.elapsed, 11100); assert.equal(run.moving, 10830);
     assert.ok(Math.abs(run.dist - 42164.8) < 1); assert.ok(Math.abs(run.gain - 123.45) < .01);
     assert.deepEqual(run.file, ['apple_health_export/workout-routes/route_2026-12-06_10.05am.gpx']);
+    assert.deepEqual([run.hr, run.hrMax, gym.hr], [152.4, 177, 0]);
     assert.equal(gym.name, 'Traditional Strength Training'); assert.equal(gym.elapsed, 2700);
   }
 });

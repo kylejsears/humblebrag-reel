@@ -49,3 +49,13 @@ export function sampleDetail(a) {
   const ele = raw.map(v => 620 + (v - low) * k), cost = ele.map((e, i) => i ? 1 + clamp((e - ele[i - 1]) / (a.dist / n) * 6, -.35, 2) + (r() - .5) * .1 : 0), sum = cost.reduce((s, c) => s + c, 0); let at = +a.date;
   return t.map(([lon, lat], i) => ({ lon, lat, ele: ele[i], time: at += cost[i] / sum * a.elapsed * 1000, dist: a.dist * i / (n - 1) }));
 }
+
+/** Made-up heart rate to go with it, in the shape readPulse() gives, every 10 seconds: higher uphill, and creeping up as the day goes on. */
+export function samplePulse(a) {
+  const pts = sampleDetail(a), r = rng(+a.id.slice(1) + 9), n = Math.floor(a.elapsed / 10), last = pts.length - 1; let hr = 105, at = 0;
+  return Array.from({ length: n }, (_, i) => {
+    const time = +a.date + i * 10000; while (at < last - 1 && pts[at + 1].time < time) at++;
+    const up = last > 0 ? clamp((pts[at + 1].ele - pts[at].ele) / (pts[at + 1].dist - pts[at].dist) * 60, -16, 24) : Math.sin(i / 9) * 22;
+    hr += ((a.race ? 152 : 140) + up + i / n * 8 - hr) * .1 + (r() - .5) * 3; return { time, hr: Math.round(hr) };
+  });
+}

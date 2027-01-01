@@ -32,8 +32,8 @@ Someone who has never used GitHub or a terminal. So:
 | `src/main.js` | The four panels (landing, loading, edit, saved), live edits, rebuilds, error messages, `parseNext()` for next year's races |
 | `src/ridge.js` | The playback bar: the year as a ridge with a flag for each race |
 | `src/files.js` | Opens a zip (reads only needed parts, zip64 included) or an unzipped folder |
-| `src/tracks.js` | GPX, TCX and FIT readers, and the totals inside a FIT file. `readTrack()` gives the route only. `readDetail()` adds heights and times, for one activity at a time |
-| `src/effort.js` | The sums for one activity: distance, climbing and time at any point, the fastest split, the biggest climb |
+| `src/tracks.js` | GPX, TCX and FIT readers, and the totals inside a FIT file. `readTrack()` gives the route only. `readDetail()` adds heights and times, and `readPulse()` reads heart rate, for one activity at a time |
+| `src/effort.js` | The sums for one activity: distance, climbing and time at any point, the fastest split, the biggest climb, descent, heart rate. `shotsOf()` lists what an activity has to show off |
 | `src/strava.js` | `activities.csv`, race detection, **privacy trimming** (`prepareTracks()` for a year, `mayShow()` for one activity) |
 | `src/garmin.js` | Garmin export: opens the zips inside the zip, matches each activity's name and totals (`summarizedActivities.json`, in centimetres and milliseconds) to its FIT file by start time. Also takes loose FIT, GPX and TCX files. Garmin documents none of this, so find files by name or content, not folder |
 | `src/apple.js` | Apple Health export: streams the XML, keeps workouts only, removes duplicates |
@@ -99,10 +99,12 @@ Times below are for 20 seconds. `RECAPS` in `rules.js` has the others. All of it
 |---|---|---|
 | 0 to 2.5 | The globe dives to where it happened, with the title and date | in `draw` |
 | 2.5 to 12.5 | The camera follows the leader along the route while distance, clock, climbing and pace count up. Fitness races get the race floor instead | `routeShot`, `hud` |
-| 12.5 to 16 | The biggest climb on a hilly day, otherwise the fastest split. Skipped, and the route runs longer, if the file can't say | `stopShot` |
+| 12.5 to 16 | One shot for each thing being shown off. With none chosen, the biggest climb on a hilly day, otherwise the fastest split. Skipped, and the route runs longer, if the file can't say | `stopShot` |
 | 16 to 20 | A race: the bib lands. A workout: its totals on a paper card | `finishShot` |
 
 - Never guess. No times in the file means no clock, pace or splits. No heights means no profile or climb.
+- What can be shown off is in `HIGHLIGHTS` in `rules.js`, and `checkRecap()` decides what fits: one in 15 seconds, two in 20, three in 30. To add one: add it there and to `shotsOf()`, then draw it in `stopShot`. A fitness race can only show heart rate.
+- Heart rate is a health record. It appears only if it's chosen, and that choice is never remembered (`store.show` in `main.js`).
 - Counters end on the activity's own totals. A race clock counts every second and stops on the time typed on the bib. A workout clock leaves out standing still.
 - Only points that `mayShow()` allows may be drawn, and a hidden stretch leaves a gap. Counters and the profile use the whole activity. With too little history to find home, the start and finish are both blanked, races included.
 - The place is named only if it's typed in, privacy is off, or it's `AWAY` from a home with enough history.
@@ -118,6 +120,7 @@ Times below are for 20 seconds. `RECAPS` in `rules.js` has the others. All of it
 
 ### Both
 
+- "Save cover picture" draws the film at its `cover` time, like any other frame. Keep that a moment when everything has landed.
 - `recipe(length, focus)` sets how many races and trips fit and how long each shot wants to be (`want`) and can shrink to (`min`). `buildTimeline()` adds trips while everything fits at `min`, then lengthens shots as far as there's room. `check()` corrects impossible choices and gives the reason shown in the editor.
 - To add something to show off: add it to `FOCUS` (and `STATS` if it has its own shot), then draw it in `spotlight.js` and `statShot`. Comparisons must be true: round down, never up.
 - Cuts fall on half-seconds, to match 120 BPM music. The contour wipe is only for somewhere new: the first landing, each flight, and next year (`wipes` in `timeline.js`). Every other cut is straight, so the first frame of each shot is seen: check it.

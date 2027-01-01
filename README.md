@@ -30,13 +30,13 @@ That link is it. It's a web page. No install, no account, free and open source.
 
 *Year:* Choose a length (20, 30 or 45 seconds, or a minute) and what to show off: races, travel, distance, climbing, time, or how often you showed up. Type your official times and placings on the race bibs, leave out any race you'd rather forget, rename or leave out the places you travelled to, pick the colours, and add next year's races if you have any planned, or leave next year off the end.
 
-*Race or Workout:* Pick which one, and 15, 20 or 30 seconds. The film follows your route over the mountains, stops for your fastest split or biggest climb, and ends on a race bib or your totals. Fix the title, time and placing if you need to. The place is only named if it's away from home, or if you type it in.
+*Race or Workout:* Pick which one, and 15, 20 or 30 seconds. The film follows your route over the mountains, stops for whatever you want to show off, and ends on a race bib or your totals. Fix the title, time and placing if you need to. Under **Show off**, pick from total climbing, biggest climb, average pace, fastest mile or kilometre, and heart rate. The place is only named if it's away from home, or if you type it in.
 
 Want to be in it? Under **Background**, choose **My video** and pick a clip of at least 6 seconds. Your route, numbers and bib go on top. Choose where it starts and whether to keep its sound. Sideways videos are cropped to fit. This also works for workouts with no route, like weights.
 
 A small Humblebrag line sits at the bottom of every film, and you can turn it off.
 
-**4. Choose "Save video".** Post it anywhere that takes vertical video, and add audio there. Share this tool with your friends so they can be as cool as you are.
+**4. Choose "Save video".** Post it anywhere that takes vertical video, and add audio there. **Save cover picture** gives you a still to use as the cover. Share this tool with your friends so they can be as cool as you are.
 
 No file yet? Choose **Try it with a made-up athlete** on the page.
 
@@ -44,6 +44,7 @@ No file yet? Choose **Try it with a made-up athlete** on the page.
 
 - Your activities are read on your own device. They are never uploaded, and nobody running this project can see them.
 - An Apple Health export holds your full medical history, not just workouts, and a Garmin export holds sleep, heart rate and other health records. The page skips past everything except workouts. Don't send those files to anyone, including an AI assistant, your private health data is in them.
+- Your heart rate is only shown in a race or workout film if you choose it, and you choose again each time you load an export.
 - **Hide where I live** is on by default. It leaves a blank circle around places you often start or finish, and trims both ends of every route. The film then calls your home area "Home" and never names the town, unless you type a name yourself. Places you travelled to are named, so leave out any you'd rather keep to yourself.
 - **Featured races keep their full ends.** If a race starts at your door, don't feature it.
 - With only an activity or two, the page can't tell where you live. So it blanks both the start and the finish, races included.

@@ -1,5 +1,5 @@
 // Turns a Strava export into a tidy list of activities.
-import { readTrack, readDetail } from './tracks.js';
+import { readTrack, readDetail, readPulse } from './tracks.js';
 import { metres } from './geo.js';
 
 export function parseCsv(text) {
@@ -21,6 +21,7 @@ const COLUMNS = {
   id: ['Activity ID', 0, 0], date: ['Activity Date', 0, 1], name: ['Activity Name', 0, 2], type: ['Activity Type', 0, 3],
   elapsed: ['Elapsed Time', 0, 5], distKm: ['Distance', 0, 6], file: ['Filename', 0, 12],
   moving: ['Moving Time', 0, 16], distM: ['Distance', 1, 17], gain: ['Elevation Gain', 0, 20], race: ['Competition', 0, -1],
+  loss: ['Elevation Loss', 0, -1], hr: ['Average Heart Rate', 0, -1], hrMax: ['Max Heart Rate', 0, -1],
 };
 
 function parseDate(s) {
@@ -74,6 +75,7 @@ export async function readActivities(files) {
     out.push({
       id: get('id'), date, name, type, elapsed, moving: number(get('moving')) || elapsed,
       dist: number(get('distM')) || number(get('distKm')) * 1000, gain: number(get('gain')),
+      loss: number(get('loss')), hr: number(get('hr')), hrMax: number(get('hrMax')),
       race: marked || looksLikeRace(name), marked, file: get('file') ? root + get('file') : '', track: null,
     });
   }
@@ -96,10 +98,11 @@ export async function loadTracks(acts, files, onProgress = () => {}) {
   return bad;
 }
 
-/** Heights and times as well as the route, for one activity. */
+/** Heights, times and heart rate as well as the route, for one activity. */
 export async function loadDetail(a, files) {
-  const out = []; for (const p of [a.file].flat().filter(p => files.has(p))) out.push(...readDetail(p, await files.get(p)()));
-  return out;
+  const points = [], pulse = [];
+  for (const p of [a.file].flat().filter(p => files.has(p))) { const data = await files.get(p)(); for (const q of readDetail(p, data)) points.push(q); for (const q of readPulse(p, data)) pulse.push(q); }
+  return { points, pulse };
 }
 
 const thin = (t, max) => { if (t.length <= max) return t; const s = (t.length - 1) / (max - 1); return Array.from({ length: max }, (_, i) => t[Math.round(i * s)]); };

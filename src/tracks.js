@@ -30,6 +30,21 @@ export function readDetail(path, data) {
   return pts.filter(p => real(p.lon, p.lat));
 }
 
+/**
+ * Heart rate through one activity, as { time, hr }: milliseconds, beats a minute. Empty if the file has none.
+ * Kept apart from the route, because a watch goes on measuring indoors, where there are no positions.
+ */
+export function readPulse(path, data) {
+  let p = path.toLowerCase(); const out = [], add = (time, hr) => { if (Number.isFinite(time) && hr > 0) out.push({ time, hr }); };
+  if (p.endsWith('.gz')) { data = gunzipSync(data); p = p.slice(0, -3); }
+  if (p.endsWith('.fit')) walkFit(data, (num, f, at, le, v, clock) => { const h = f.get(3), hr = num === 20 && h?.size === 1 ? data[at + h.at] : 255; if (hr !== 255 && clock) add(FIT_EPOCH + clock * 1000, hr); });
+  else {
+    const s = new TextDecoder().decode(data), gpx = p.endsWith('.gpx');
+    for (const [, b] of s.matchAll(gpx ? /<trkpt\b[^>]*>([\s\S]*?)<\/trkpt>/g : /<Trackpoint>([\s\S]*?)<\/Trackpoint>/g)) add(+new Date(/<time>\s*([^<\s]+)/i.exec(b)?.[1] ?? NaN), +((gpx ? /<(?:\w+:)?hr>\s*(\d+)/ : /<HeartRateBpm\b[^>]*>\s*<Value>\s*(\d+)/).exec(b)?.[1] ?? 0));
+  }
+  return out;
+}
+
 export function readGpx(s) {
   const out = [];
   for (const [tag] of s.matchAll(/<trkpt\b[^>]*>/g)) {
@@ -119,10 +134,11 @@ export function readFitSummary(u) {
     if (num !== 18 || !get(2, 4)) return;
     const n = f.get(110), name = n ? new TextDecoder().decode(u.subarray(p + n.at, p + n.at + n.size)).split('\0')[0].trim() : '';
     const elapsed = get(7, 4) / 1000, timer = get(8, 4) / 1000;
-    legs.push({ start: FIT_EPOCH + get(2, 4) * 1000, elapsed: elapsed || timer, moving: timer || elapsed, dist: get(9, 4) / 100, gain: get(22, 2), race: get(28, 1) === 4, type: name || SPORTS[get(5, 1)] || 'Workout' });
+    legs.push({ start: FIT_EPOCH + get(2, 4) * 1000, elapsed: elapsed || timer, moving: timer || elapsed, dist: get(9, 4) / 100, gain: get(22, 2), loss: get(23, 2), hr: get(16, 1), hrMax: get(17, 1), race: get(28, 1) === 4, type: name || SPORTS[get(5, 1)] || 'Workout' });
   });
   if (!activity) return null;
   if (!legs.length) return created ? { date: new Date(FIT_EPOCH + created * 1000), elapsed: 0 } : null;
   const sum = k => legs.reduce((s, l) => s + l[k], 0), start = Math.min(...legs.map(l => l.start)), end = Math.max(...legs.map(l => l.start + l.elapsed * 1000));
-  return { date: new Date(start), elapsed: (end - start) / 1000, moving: sum('moving'), dist: sum('dist'), gain: sum('gain'), race: legs.some(l => l.race), type: legs.length > 1 ? 'Multisport' : legs[0].type };
+  const beats = legs.filter(l => l.hr), timed = beats.reduce((s, l) => s + l.moving, 0), hr = timed ? beats.reduce((s, l) => s + l.hr * l.moving, 0) / timed : 0;
+  return { date: new Date(start), elapsed: (end - start) / 1000, moving: sum('moving'), dist: sum('dist'), gain: sum('gain'), loss: sum('loss'), hr, hrMax: Math.max(...legs.map(l => l.hrMax)), race: legs.some(l => l.race), type: legs.length > 1 ? 'Multisport' : legs[0].type };
 }

@@ -9,10 +9,11 @@ import { createRecap } from './recap.js';
 import { canFilm, firstPick, fillMenu, slug } from './recap-editor.js';
 import { openFootage, clipLength, SHORTEST } from './footage.js';
 import { hms } from './studio.js';
+import { paceKind } from './effort.js';
 import { saveVideo } from './export.js';
-import { sampleData, sampleDetail } from './sample.js';
+import { sampleData, sampleDetail, samplePulse } from './sample.js';
 import { THEMES } from './themes.js';
-import { LENGTHS, RECAP_LENGTHS, FOCUS, lengthName, recipe, factsOf, check } from './rules.js';
+import { LENGTHS, RECAP_LENGTHS, FOCUS, HIGHLIGHTS, lengthName, recipe, factsOf, check, checkRecap } from './rules.js';
 import { AWAY, findPlaces } from './places.js';
 import { drawRidge, moveRidge } from './ridge.js';
 import { RELEASES, VERSION } from './changelog.js';
@@ -27,7 +28,7 @@ const S = {
   on: new Set(), edits: new Map(), suggest: [], // featured race ids, the words on their bibs, and ones to offer
   length: 30, focus: [], added: new Set(), // the cut, and races picked by hand (they go first)
   home: '', places: new Map(), // the words for home, and {name, when, away, skip} for each place travelled to
-  kind: 'year', pick: { race: '', workout: '' }, where: new Map(), recap: 20, detail: null, // the kind of film; for one activity: which, where it was, how long, and its heights and times
+  kind: 'year', pick: { race: '', workout: '' }, where: new Map(), recap: 20, show: [], detail: null, // the kind of film; for one activity: which, where it was, how long, what to show off, and its heights, times and heart rate
   sound: true, bg: 'land', clip: null, // what's behind it: the landscape, or their own video
   film: null, cfg: null, t: 0, playing: false, saving: null, loading: false,
 };
@@ -106,7 +107,7 @@ function ready(acts, files) {
   const pick = years.length > 1 && count[years[0]] < 15 && count[years[1]] > count[years[0]] ? years[1] : years[0];
   $('year').replaceChildren(...years.map(y => new Option(`${y} (${count[y]} activities)`, y, false, y === pick)));
   $('year').disabled = years.length < 2; $('privacy').checked = $('mark').checked = true; // on for every new film, whatever was chosen last time
-  if (S.preset.name) { S.length = 30; S.focus = []; $('name').value = S.preset.name; store.showNext = true; setNext(S.preset.next); } else restore();
+  if (S.preset.name) { S.length = 30; S.focus = []; S.show = []; $('name').value = S.preset.name; store.showNext = true; setNext(S.preset.next); } else restore();
 }
 
 async function useYear() {
@@ -125,15 +126,15 @@ async function useYear() {
 
 // ---- The cut: length and what to show off ----
 // rules.js decides what is possible. This only shows it.
+const box = (home, type, key, label, on, why, pick) => {
+  let i = $(home).querySelector(`[value="${key}"]`); // kept between renders, so the change of colour is a fade
+  if (!i) { i = el('input', { type, name: home, value: key }); $(home).append(el('label', {}, i, el('span'))); }
+  i.nextSibling.textContent = label; i.checked = on; i.disabled = !!why; i.onchange = pick;
+};
 function renderMix() {
   const away = findPlaces(S.acts, skipped()).filter(p => p.away >= AWAY).length;
   const c = check(factsOf(S.acts, S.on.size, away), S.length, S.focus);
   S.length = c.length; S.focus = c.focus;
-  const box = (home, type, key, label, on, why, pick) => {
-    let i = $(home).querySelector(`[value="${key}"]`); // kept between renders, so the change of colour is a fade
-    if (!i) { i = el('input', { type, name: home, value: key }); $(home).append(el('label', {}, i, el('span', { textContent: label }))); }
-    i.checked = on; i.disabled = !!why; i.onchange = pick;
-  };
   for (const { value, why } of c.lengths) box('lengths', 'radio', value, value === 60 ? '1 min' : `${value} s`, value === c.length, why, () => { S.length = value; recut(); });
   for (const { key, label, why } of c.focuses) box('focuses', 'checkbox', key, label, c.focus.includes(key), why, e => { S.focus = e.target.checked ? [...c.max === 1 ? [] : S.focus, key] : S.focus.filter(k => k !== key); recut(); });
   const short = c.lengths.find(l => l.why); $('lengthNote').hidden = !short; $('lengthNote').textContent = short ? `${lengthName(short.value)}: ${short.why.replace('Needs', 'needs')}.` : '';
@@ -229,13 +230,20 @@ function renderOne() {
   const w = words(a), title = el('input', { value: w.name, maxLength: 34, ariaLabel: 'Title', oninput: e => { w.name = e.target.value; live(); } }), row = el('label', { className: 'field' }, el('span', { textContent: 'Title' }), title); row.dataset.seek = 1.2;
   $('one').replaceChildren(race ? bibCard(a, false) : row);
   $('where').value = S.where.get(a.id) ?? placeOf(a);
-  for (const n of RECAP_LENGTHS) {
-    let i = $('recapLengths').querySelector(`[value="${n}"]`);
-    if (!i) { i = el('input', { type: 'radio', name: 'recapLength', value: n, onchange: () => { S.recap = n; remember(); rebuildSoon(); } }); $('recapLengths').append(el('label', {}, i, el('span', { textContent: `${n} s` }))); }
-    i.checked = n === S.recap;
-  }
-  renderClip();
+  for (const n of RECAP_LENGTHS) box('recapLengths', 'radio', n, `${n} s`, n === S.recap, '', () => { S.recap = n; glide($('edit'), renderShow); remember(); rebuildSoon(); });
+  renderShow(); renderClip();
 }
+/** What to show off from one activity. What it has is only known once its film is built, so until then everything is offered. */
+function renderShow() {
+  const a = picked(), known = S.film?.offers && S.cfg.id === a.id && S.cfg.kind === S.kind, length = recapLength(), c = checkRecap(known ? S.film.offers : () => true, length, S.show), metric = units() === 'km', label = k => HIGHLIGHTS[k].label(metric, paceKind(a.type) === 'speed');
+  for (const { key, why } of c.focuses) box('shows', 'checkbox', key, label(key), c.focus.includes(key), why, e => { S.show = e.target.checked ? [...c.max === 1 ? [] : c.focus, key] : c.focus.filter(k => k !== key); glide($('edit'), renderShow); remember(); rebuildSoon(); });
+  const no = c.focuses.filter(f => f.why && f.why !== 'full'), none = no.length === c.focuses.length, floor = S.kind === 'race' && floorFor(a, words(a).name), why = [...new Set(no.map(f => f.why))].map(w => `${no.filter(f => f.why === w).map(f => label(f.key)).join(', ')}: ${w}.`);
+  say($('showNote'), !c.max ? 'A film this short only has time for the basics. It needs 12 seconds to show something off.'
+    : floor || known && !a.track ? `${floor ? 'A fitness race' : 'This one'} has no route, so ${none ? 'there is nothing to add here' : 'only heart rate can be added'}.`
+    : [none ? '' : `${c.max === 1 ? 'Pick one' : `Pick up to ${c.max}`} for ${length} seconds. With none, you get your biggest climb on a hilly day, or your fastest split.`, ...why].filter(Boolean).join(' '));
+}
+/** How long the film will be. Over their own video, no longer than the video. */
+const recapLength = () => behind() ? clipLength(S.recap, S.clip.duration, S.clip.start) : S.recap;
 /** Says why part of the route is missing, when it isn't obvious. */
 function renderOneNote() {
   const a = picked(), hide = $('privacy').checked && a?.track, s = !canFilm(a, S.kind, words(a).name, !!behind()) ? 'This one has no route to draw. Choose "My video" below to put your own footage behind it.' : !hide || (behind() && S.kind === 'race' && floorFor(a, words(a).name)) ? '' : !S.film.drawn ? 'This whole route is close to where you start or finish, so "Hide where I live" leaves nothing to draw. You can turn that off under Options.'
@@ -354,8 +362,9 @@ for (const k of ['units', 'theme']) Object.defineProperty(store, k, { get: () =>
 Object.defineProperties(store, { length: { get: () => S.length, set: v => { S.length = +v || 30; } }, focus: { get: () => S.focus.join(' '), set: v => { S.focus = String(v).split(' ').filter(Boolean); } } });
 for (const k of ['showNext', 'mark']) Object.defineProperty(store, k, { get: () => $(k).checked, set: v => { $(k).checked = v !== false; } });
 Object.defineProperty(store, 'recap', { get: () => S.recap, set: v => { S.recap = RECAP_LENGTHS.includes(+v) ? +v : 20; } });
+Object.defineProperty(store, 'show', { get: () => S.show.filter(k => k !== 'hr').join(' '), set: v => { S.show = String(v).split(' ').filter(k => HIGHLIGHTS[k] && k !== 'hr'); } }); // heart rate is a health record, so showing it is a fresh choice each time
 Object.defineProperty(store, 'sound', { get: () => S.sound, set: v => { S.sound = v !== false; } });
-const KEEP = ['name', 'units', 'theme', 'next', 'length', 'focus', 'showNext', 'recap', 'sound'];
+const KEEP = ['name', 'units', 'theme', 'next', 'length', 'focus', 'showNext', 'recap', 'show', 'sound'];
 /** The list of races only matters when the film ends on next year. */
 function foldNext() { $('next').hidden = !store.showNext; $('nextNote').textContent = store.showNext ? 'The film closes with what\'s coming up. Add your races, or leave it empty to keep them quiet.' : `The film closes on your ${S.year} totals.`; }
 function restore() {
@@ -366,6 +375,7 @@ function remember() { if (S.preset.name) return; try { localStorage.setItem('hum
 
 // ---- Building the film ----
 let job = 0, building = false, timer = 0;
+const canSave = on => { for (const b of [$('save'), ...document.querySelectorAll('.cover')]) b.disabled = !on; };
 /** Words and units: the film reads these every frame, so changing them is instant. */
 function live() {
   remember(); if (!S.cfg) return;
@@ -380,9 +390,9 @@ function live() {
 }
 /** One activity, ready to film. */
 async function makeRecap(canvas, say) {
-  const a = picked(), race = S.kind === 'race'; if (S.detail?.id !== a.id) { const points = S.files ? await loadDetail(a, S.files) : sampleDetail(a); S.detail = { id: a.id, points }; }
-  const { points } = S.detail, auto = placeOf(a), w = { ...words(a) };
-  const cfg = { kind: S.kind, name: '', units: 'mi', theme: store.theme, length: behind() ? clipLength(S.recap, S.clip.duration, S.clip.start) : S.recap, races: { [a.id]: w }, hideHome: $('privacy').checked, mark: store.mark, auto, clip: behind(), named: !!auto, where: S.where.get(a.id) ?? auto, floor: race ? floorFor(a, w.name) : '' };
+  const a = picked(), race = S.kind === 'race'; if (S.detail?.id !== a.id) S.detail = { id: a.id, ...S.files ? await loadDetail(a, S.files) : { points: sampleDetail(a), pulse: samplePulse(a) } };
+  const { points, pulse } = S.detail, auto = placeOf(a), w = { ...words(a) };
+  const cfg = { kind: S.kind, id: a.id, name: '', units: 'mi', theme: store.theme, length: recapLength(), focus: [...S.show], pulse, races: { [a.id]: w }, hideHome: $('privacy').checked, mark: store.mark, auto, clip: behind(), named: !!auto, where: S.where.get(a.id) ?? auto, floor: race ? floorFor(a, w.name) : '' };
   return [await createRecap(canvas, a, points, mayShow(points, S.acts, race, $('privacy').checked), cfg, say), cfg];
 }
 /**
@@ -390,7 +400,7 @@ async function makeRecap(canvas, say) {
  * at the same point. at = where to start; left out, it carries on from wherever the old film has got to.
  */
 async function build({ at = null, play = null, race = null, quiet = false, keep = false } = {}) {
-  clearTimeout(timer); timer = 0; const id = ++job; building = true; clearError(); $('save').disabled = true; keep &&= !!S.film; if (!keep) { play ??= S.playing; stop(); }
+  clearTimeout(timer); timer = 0; const id = ++job; building = true; clearError(); canSave(false); keep &&= !!S.film; if (!keep) { play ??= S.playing; stop(); }
   const say = p => { if (id !== job) throw new Error('CANCELLED'); if (keep) updating(Math.max(.08, p)); else if (!quiet) busy('Building your mountains', p); };
   const cut = inCut(), chosen = S.acts.filter(a => cut.has(a.id)), canvas = el('canvas', { id: 'film', role: 'img', ariaLabel: 'Film preview' }); let film = null;
   const kind = S.kind; let cfg = { name: '', year: S.year, units: 'mi', theme: store.theme, races: Object.fromEntries(chosen.map(a => [a.id, { ...words(a) }])), next: [], length: S.length, focus: [...S.focus], showNext: store.showNext, mark: store.mark,
@@ -399,22 +409,22 @@ async function build({ at = null, play = null, race = null, quiet = false, keep 
     say(0); if (kind === 'year') film = await createFilm(canvas, prepareTracks(S.acts, cut, $('privacy').checked), cfg, say); else [film, cfg] = await makeRecap(canvas, say); say(1);
   } catch (e) {
     film?.dispose(); if (id !== job) return;
-    building = false; busy(''); updating(null); $('save').disabled = !S.film; if (quiet) { console.warn(e); $('playSample').hidden = !!S.film; } else fail(e); return;
+    building = false; busy(''); updating(null); canSave(!!S.film); if (quiet) { console.warn(e); $('playSample').hidden = !!S.film; } else fail(e); return;
   }
   building = false; busy(''); updating(null); const old = S.film, len = film.timeline.time.length; play ??= S.playing;
   at ??= S.t * (old ? len / old.timeline.time.length : 1); // the same point of the year
   S.film = film; S.cfg = cfg; S.t = at; $('scrub').max = len; if (kind === 'year') $('nextPart').dataset.seek = len - 1;
   if (race && raceTime(race)) { S.t = raceTime(race); play = false; }
-  glide($('edit'), () => { if (kind === 'year') { renderPlaces(); renderCut(); } else renderOneNote(); });
+  glide($('edit'), () => { if (kind === 'year') { renderPlaces(); renderCut(); } else { renderOneNote(); renderShow(); } });
   if (old?.clip && old.clip !== film.clip) { old.clip.pause(); if (old.clip !== S.clip) old.clip.dispose(); }
   if (film.clip) S.playing && play ? film.clip.play(S.t, S.sound) : film.clip.seek(S.t);
   if (!play) stop(); live(); film.draw(S.t); dissolve(frame, canvas); old?.dispose(); tellSave();
   drawRidge($('ridge'), film.timeline); $('playSample').hidden = true; $('flat').hidden = !film.flat;
-  $('play').disabled = $('scrub').disabled = $('save').disabled = false; mark(S.t); if (play && !S.playing) start();
+  $('play').disabled = $('scrub').disabled = false; canSave(true); mark(S.t); if (play && !S.playing) start();
 }
 /** Several quick changes make one new film. */
 function rebuildSoon(race) {
-  clearTimeout(timer); $('save').disabled = true; if (S.film) updating(.04);
+  clearTimeout(timer); canSave(false); if (S.film) updating(.04);
   timer = setTimeout(() => build({ race: race ?? null, keep: true }), 220);
 }
 const raceTime = id => { const b = S.film?.timeline.beats.find(b => b.race?.id === id); return b ? b.slam + .75 : null; };
@@ -471,15 +481,38 @@ let url = '';
 const fileName = () => `humblebrag-${S.kind === 'year' ? S.year : slug(words(picked()).name) || S.kind}.mp4`;
 $('save').onclick = async () => {
   clearError(); stop(); const note = $('saveNote').textContent, from = S.t;
-  S.saving = new AbortController(); $('play').disabled = $('scrub').disabled = $('panel').inert = true; $('save').hidden = true; $('cancel').hidden = $('saveBar').hidden = false; $('saveBar').value = 0; let blob = null;
+  S.saving = new AbortController(); $('play').disabled = $('scrub').disabled = $('panel').inert = true; $('save').hidden = $('cover').hidden = true; $('coverNote').hidden = true; $('cancel').hidden = $('saveBar').hidden = false; $('saveBar').value = 0; let blob = null;
   const lock = await navigator.wakeLock?.request('screen').catch(() => null);
   try {
     blob = await saveVideo($('film'), S.film, { signal: S.saving.signal, sound: S.sound, onProgress: p => { mark(p * S.film.timeline.time.length); $('saveBar').value = p; $('saveNote').textContent = `Saving, ${Math.round(p * 100)}%. Keep this tab open and in front`; } });
   } catch (e) { fail(e); }
-  lock?.release(); S.saving = null; $('play').disabled = $('scrub').disabled = $('panel').inert = false; $('save').hidden = false; $('cancel').hidden = $('saveBar').hidden = true; $('saveNote').textContent = note;
+  lock?.release(); S.saving = null; $('play').disabled = $('scrub').disabled = $('panel').inert = false; $('save').hidden = $('cover').hidden = false; $('cancel').hidden = $('saveBar').hidden = true; $('saveNote').textContent = note;
   S.t = blob ? 0 : from; show(); if (blob) saved(blob);
 };
 $('cancel').onclick = () => S.saving?.abort();
+
+/** A still of the moment everything has landed: the bib, or the totals. It's drawn like any other frame, so whatever the film hides is hidden here too. */
+async function coverPicture(film) {
+  const { clip, cover } = film; let still = null, frames = null;
+  try {
+    if (clip) { frames = clip.frames([cover]); still = (await frames.next()).value; }
+    if (film !== S.film) throw new Error('CANCELLED'); // changed while we waited
+    if (clip) clip.still = still; film.draw(cover);
+    return await new Promise((ok, no) => { film.canvas.toBlob(b => b ? ok(b) : no(new Error('NO_PICTURE')), 'image/jpeg', .94); if (clip) clip.still = null; film.draw(S.t); }); // toBlob has its copy already, so nothing flickers
+  } finally { if (clip) clip.still = null; await frames?.return(); }
+}
+for (const b of document.querySelectorAll('.cover')) b.onclick = async () => {
+  if (S.saving || building || !S.film) return; clearError(); const label = 'Save cover picture', note = b.id ? $('coverNote') : $('savedCover'), tell = s => { note.hidden = !s; note.textContent = s; };
+  const share = file => navigator.share({ files: [file] }).catch(e => { if (e.name === 'NotAllowedError') { b.again = file; b.textContent = 'Ready. Tap again to save it'; } }); // some phones only share straight after a tap
+  if (b.again) { const file = b.again; b.again = null; b.textContent = label; return share(file); }
+  stop(); canSave(false);
+  try {
+    const name = fileName().replace(/\.mp4$/, '-cover.jpg'), blob = await coverPicture(S.film), file = new File([blob], name, { type: 'image/jpeg' });
+    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) { tell(''); share(file); }
+    else { const href = URL.createObjectURL(blob); el('a', { href, download: name }).click(); setTimeout(() => URL.revokeObjectURL(href), 60000); tell(`${name} is in your Downloads folder. Choose it as the cover when you post.`); }
+  } catch (e) { fail(e); }
+  if (!building && !timer) canSave(true);
+};
 function saved(blob) {
   URL.revokeObjectURL(url); url = URL.createObjectURL(blob);
   const link = $('download'), file = new File([blob], fileName(), { type: 'video/mp4' }), share = matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] });
