@@ -265,7 +265,7 @@ const KEEP = ['name', 'units', 'theme', 'next', 'length', 'focus', 'showNext', '
 function foldNext() { $('next').hidden = !store.showNext; countNext(); }
 function restore() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('humblebrag') ?? '{}'); } catch { /* storage is optional */ }
-  for (const k of KEEP) store[k] = o[k] ?? (k === 'name' || k === 'next' ? '' : store[k]); foldNext(); paintPage();
+  for (const k of KEEP) store[k] = o[k] ?? (k === 'name' || k === 'next' ? '' : k === 'showNext' || k === 'mark' ? true : store[k]); foldNext(); paintPage();
 }
 function remember() { if (S.preset.name) return; try { localStorage.setItem('humblebrag', JSON.stringify(Object.fromEntries(KEEP.map(k => [k, store[k]])))); } catch { /* storage is optional */ } }
 
