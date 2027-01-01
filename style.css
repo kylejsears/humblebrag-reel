@@ -235,6 +235,18 @@ select, .plan input { font: 400 16px/24px Barlow, sans-serif; min-height: 44px; 
 .check { display: grid; grid-template-columns: 20px 1fr; gap: 12px; padding: 20px; border-radius: 12px; background: var(--card); cursor: pointer; }
 .check input { width: 20px; height: 20px; margin: 2px 0 0; }
 .check .note { display: block; margin-top: 4px; }
+#nextPart .check { margin: 4px 0 16px; }
+
+/* What's new */
+footer .text { font: inherit; color: inherit; }
+#news { width: min(560px, 100vw - 32px); max-height: min(720px, 100dvh - 32px); padding: 24px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--paper); overflow-y: auto; }
+#news::backdrop { background: rgb(0 0 0 / .6); }
+#news .icon svg { fill: none; stroke: currentColor; stroke-width: 1.5; }
+#news section { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--line); }
+#news h3 { margin: 0; font: 700 24px/28px var(--cond); }
+#news ul { margin: 8px 0 0; padding: 0; display: grid; gap: 8px; list-style: none; }
+#news li { padding-left: 16px; }
+#news li::before { content: ""; top: 11px; width: 6px; height: 2px; background: var(--fresh); }
 #savedTitle:focus { outline: 0; }
 
 @media (max-width: 860px) {

@@ -22,6 +22,8 @@ Someone who has never used GitHub or a terminal. So:
 5. Never commit Strava, Garmin or Apple Health exports, GPX/FIT/TCX files or finished videos.
 6. Don't copy Strava's logo, name styling or orange, or another creator's design.
 
+7. Anything people will notice gets an entry at the top of `src/changelog.js`, in plain words. Its first entry is the version number shown on the page.
+
 ## Where things are
 
 | File | What it does |
@@ -47,6 +49,8 @@ Someone who has never used GitHub or a terminal. So:
 | `src/arena.js` | The race floor for HYROX and other hybrid fitness races: the hall, the stations and the athletes' movements |
 | `src/globe.js` | The globe: opening, flights and the map |
 | `src/themes.js` | **Colours** |
+| `src/mark.js` | The words of the small Humblebrag line on every film |
+| `src/changelog.js` | What's new, and the version number |
 | `src/export.js` | MP4 saving (WebCodecs through Mediabunny) |
 | `src/sample.js` | The made-up athlete |
 | `assets/sample-poster.jpg` | Still of the sample film at `SAMPLE_START` seconds (in `main.js`), shown until it plays |
@@ -57,7 +61,7 @@ Someone who has never used GitHub or a terminal. So:
 
 - The film sits on one side and the panel beside it changes. `body[data-view]` says which panel is showing.
 - Dropping an export builds the film at once from the detected races. There is no "make" button.
-- Words and units change instantly (`live()`), because `draw(t)` reads them each time. Year, length, what to show off, colours, privacy and the set of races or places need a rebuild (`rebuildSoon()`).
+- Words, units and the Humblebrag line change instantly (`live()`), because `draw(t)` reads them each time. Year, length, what to show off, whether it ends on next year, colours, privacy and the set of races or places need a rebuild (`rebuildSoon()`).
 - A rebuild leaves the old film playing with a small "Updating your film" note, then dissolves to the new one (`keep` in `build()`). The big loading screen is only for a new export or year. Keep heavy work in `relief.js`, or the page will stutter.
 - Typing in a field moves the film to the moment that shows it. On phones the film shrinks and stays in view.
 - On phones the landing film sits between the headline and the button, sized so both fit on the first screen. Places and Next year start folded (`.fold`). Anything you tap is at least 44px tall.
@@ -75,12 +79,13 @@ Times below are for 30 seconds. `TIMES` in `rules.js` has the others.
 | before the map | One shot for each number being shown off | `statShot` |
 | 22 to 24 | Everywhere the year went, only if there was travel | `mapShot` |
 | 24 to 27 | All routes light up, with totals | the `FILM.teaser` branch |
-| 27 to 30 | Next year rises behind the ridge, with upcoming races | the last branch |
+| 27 to 30 | Next year rises behind the ridge, with upcoming races. With "End on {next year}" off, this is skipped and the totals start at 26.5 | the last branch |
 
 - `recipe(length, focus)` sets how many races and trips fit and how long each shot wants to be (`want`) and can shrink to (`min`). `buildTimeline()` adds trips while everything fits at `min`, then lengthens shots as far as there's room. `check()` corrects impossible choices and gives the reason shown in the editor.
 - To add something to show off: add it to `FOCUS` (and `STATS` if it has its own shot), then draw it in `spotlight.js` and `statShot`. Comparisons must be true: round down, never up.
 - Cuts fall on half-seconds, to match 120 BPM music. The contour wipe is only for somewhere new: the first landing, each flight, and next year (`wipes` in `timeline.js`). Every other cut is straight, so the first frame of each shot is seen: check it.
-- Text stays between `L` and `R` and between about y=250 and y=1560. Instagram's buttons cover the rest.
+- Text stays between `L` and `R` and between about y=250 and y=1560. Instagram's buttons cover the rest. Only the Humblebrag line (`mark()`) sits lower, at y=1592. Keep other words clear of it.
+- Never write a year in the code or on the page. It comes from `S.year`.
 - A "place" is a cluster of activities within 45 km. The largest is home. One 100 km or more from home counts as travel (`AWAY`). Trips get a flight for as long as they fit; the rest appear on the map.
 - While "Hide where I live" is on, never draw the home town's name or its labels, or an exact distance from home. `placeName()` and `farFrom()` in `film.js` handle this.
 - `floorFor()` in `strava.js` decides whether a race gets the race floor. It reads the name on the bib too, so typing "HYROX" there switches it at once. Name the stations only for a format whose line-up you have checked (`FLOORS` in `arena.js`). Others share an unlabelled floor.
@@ -92,6 +97,7 @@ Times below are for 30 seconds. `TIMES` in `rules.js` has the others.
 - **Different wording:** search `src/film.js` for the words.
 - **Race not detected:** `RACE_WORDS` and `NOT_RACE` in `src/strava.js`. Users can also add any activity by hand.
 - **Another fitness race format:** add it to `FLOORS` in `src/arena.js` with exactly eight stations, and to `floorFor()`. A new exercise is a new entry in `MOVES`.
+- **The Humblebrag line:** the words and web address are in `src/mark.js`.
 - **Timing:** `TIMES` and `recipe()` in `src/rules.js`.
 
 ## Publishing
