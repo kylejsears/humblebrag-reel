@@ -26,7 +26,10 @@ void main(){
   gl_FragColor=vec4(c*al, glow>.5?al*.25:al);
 }`;
 
-/** items: [{track, t0, t1, race}] */
+/**
+ * items: [{track, t0, t1, race}]. Each route is drawn at a steady speed from t0 to t1, or give times, one for each point.
+ * joined, if given, says for each point whether a line may be drawn to it from the one before.
+ */
 export function buildRibbons(items, terrain, theme) {
   const A = [], B = [], I = [];
   for (const it of items) {
@@ -34,9 +37,9 @@ export function buildRibbons(items, terrain, theme) {
     const total = cum.at(-1) || 1, typical = total / it.track.length;
     let prev = null;
     it.track.forEach((p, i) => {
-      const m = terrain.toModel(p[0], p[1]), t = it.t0 + (it.t1 - it.t0) * cum[i] / total;
+      const m = terrain.toModel(p[0], p[1]), t = it.times ? it.times[i] : it.t0 + (it.t1 - it.t0) * cum[i] / total;
       // Skip long straight jumps: they're GPS dropouts or a privacy circle, not somewhere you ran.
-      if (prev && prev.m.on && m.on && cum[i] - cum[i - 1] < Math.max(400, typical * 6)) {
+      if (prev && prev.m.on && m.on && it.joined?.[i] !== false && cum[i] - cum[i - 1] < Math.max(400, typical * 6)) {
         A.push(prev.m.x, prev.m.y + .02, prev.m.z); B.push(m.x, m.y + .02, m.z); I.push(prev.t, t, it.race ? 1 : 0);
       }
       prev = { m, t };

@@ -1,14 +1,17 @@
 // The web page: takes the export, builds the film straight away, then lets you edit beside it.
 // body[data-view] says which panel is showing: landing, loading, edit or saved.
 import { openZip, openFileList, filesFromDrop } from './files.js';
-import { hasActivitiesCsv, readActivities, loadTracks, prepareTracks, floorFor } from './strava.js';
+import { hasActivitiesCsv, readActivities, loadTracks, loadDetail, prepareTracks, mayShow, knowsHome, looksLikeRace, floorFor } from './strava.js';
 import { findHealthXml, readHealth } from './apple.js';
 import { isGarmin, readGarmin } from './garmin.js';
-import { createFilm, hms } from './film.js';
+import { createFilm } from './film.js';
+import { createRecap } from './recap.js';
+import { canFilm, firstPick, fillMenu, slug } from './recap-editor.js';
+import { hms } from './studio.js';
 import { saveVideo } from './export.js';
-import { sampleData } from './sample.js';
+import { sampleData, sampleDetail } from './sample.js';
 import { THEMES } from './themes.js';
-import { LENGTHS, FOCUS, lengthName, recipe, factsOf, check } from './rules.js';
+import { LENGTHS, RECAP_LENGTHS, FOCUS, lengthName, recipe, factsOf, check } from './rules.js';
 import { AWAY, findPlaces } from './places.js';
 import { drawRidge, moveRidge } from './ridge.js';
 import { RELEASES, VERSION } from './changelog.js';
@@ -23,13 +26,14 @@ const S = {
   on: new Set(), edits: new Map(), suggest: [], // featured race ids, the words on their bibs, and ones to offer
   length: 30, focus: [], added: new Set(), // the cut, and races picked by hand (they go first)
   home: '', places: new Map(), // the words for home, and {name, when, away, skip} for each place travelled to
+  kind: 'year', pick: { race: '', workout: '' }, where: new Map(), recap: 20, detail: null, // the kind of film; for one activity: which, where it was, how long, and its heights and times
   film: null, cfg: null, t: 0, playing: false, saving: null, loading: false,
 };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, small = matchMedia('(max-width: 860px)');
 
 const MESSAGES = {
   NOT_A_ZIP: 'That file isn\'t a complete zip. Get a fresh copy from the email Strava or Garmin sent you, or from your iPhone, then drop it here without opening it.',
-  NO_ACTIVITIES: 'There are no workouts in there. It needs to be the whole export from Strava\'s or Garmin\'s email, or the whole export.zip from the iPhone Health app.',
+  NO_ACTIVITIES: 'There are no workouts in there. It needs to be the whole export from Strava\'s or Garmin\'s email, the whole export.zip from the iPhone Health app, or one activity saved as a GPX, FIT or TCX file. A planned route won\'t work, because nobody has done it yet.',
   BAD_DATES: 'The dates in this export couldn\'t be read, probably because Strava is set to another language. Switch Strava to English (bottom of strava.com), then request a new export.',
   NO_ENCODER: 'This browser can\'t save video. Open this page in an up-to-date Chrome, Edge or Safari on a computer. Your export will work there too.',
   NO_3D: 'This browser couldn\'t start 3D graphics. Close other tabs and reload, or open this page in Chrome on a computer.',
@@ -60,13 +64,13 @@ async function load(files) {
   if (S.loading || S.saving) return;
   const from = document.body.dataset.view; S.loading = true; job++; stop(); clearError(); view('loading'); $('playSample').hidden = true; busy('Opening your export');
   try {
-    const single = files.length === 1 && !files[0].webkitRelativePath && !files[0].relPath && !/\.fit$/i.test(files[0].name);
+    const single = files.length === 1 && !files[0].webkitRelativePath && !files[0].relPath && !/\.(fit|gpx|tcx)(\.gz)?$/i.test(files[0].name);
     let src = single ? await openZip(files[0]) : openFileList(files), acts;
     const health = findHealthXml(src), from = health ? 'apple' : !hasActivitiesCsv(src) && isGarmin(src) ? 'garmin' : 'strava';
     if (from === 'apple') acts = await readHealth(src, health, p => busy('Finding your workouts. A big Health export can take a few minutes', p));
     else if (from === 'garmin') ({ acts, files: src } = await readGarmin(src, p => busy('Finding your activities. A big Garmin export can take a few minutes', p)));
     else acts = await readActivities(src);
-    S.from = from; S.preset = {}; ready(acts, src);
+    S.from = from; S.preset = {}; ready(acts, src); if (acts.length === 1) showKind(acts[0].race || looksLikeRace(acts[0].name) ? 'race' : 'workout');
     await useYear(); view('edit'); S.loading = false; await build({ at: 0, play: !calm });
   } catch (e) { building = false; busy(''); view(from); $('playSample').hidden = !!S.film; fail(e); } finally { S.loading = false; }
 }
@@ -83,13 +87,13 @@ async function sample() {
   const y = new Date().getFullYear() - (new Date().getMonth() < 6 ? 1 : 0), s = sampleData(y);
   S.preset = s; S.from = ''; ready(s.acts, null); await useYear();
 }
-const playSample = () => { $('playSample').hidden = true; return build({ at: SAMPLE_START, play: true }); };
+const playSample = () => { $('playSample').hidden = true; return build({ at: S.kind === 'year' ? SAMPLE_START : 0, play: true }); };
 $('playSample').onclick = playSample;
 $('sample').onclick = () => { clearError(); view('edit'); if (!S.film && !building) playSample(); };
 $('restart').onclick = async () => { clearError(); stop(); view('landing'); if (!S.preset.name) { await sample(); await build({ at: 0, play: !calm }); } };
 
 function ready(acts, files) {
-  S.all = acts; S.files = files; S.edits.clear(); S.places.clear(); S.home = ''; S.added.clear();
+  S.all = acts; S.files = files; S.edits.clear(); S.places.clear(); S.home = ''; S.added.clear(); S.pick = { race: '', workout: '' }; S.where.clear(); S.detail = null;
   const count = {}; for (const a of acts) count[a.date.getFullYear()] = (count[a.date.getFullYear()] ?? 0) + 1;
   const years = Object.keys(count).map(Number).sort((a, b) => b - a);
   // In January the newest year has hardly begun, so offer the last full one.
@@ -104,19 +108,19 @@ async function useYear() {
   S.acts = S.all.filter(a => a.date.getFullYear() === S.year); let bad = 0;
   if (S.files) bad = await loadTracks(S.acts, S.files, p => busy('Reading your routes', p));
   const gps = S.acts.filter(a => a.track).length;
-  $('summary').textContent = `${S.acts.length} activities, ${gps} with a route to draw.` + (bad ? ` ${bad} route files couldn't be read and were skipped.` : '')
+  $('summary').textContent = (S.acts.length === 1 ? `1 activity, ${gps ? 'with a' : 'without a'} route to draw.` : `${S.acts.length} activities, ${gps} with a route to draw.`) + (bad ? ` ${bad} route files couldn't be read and were skipped.` : '')
     + (S.from === 'apple' && !gps ? ' The app or watch that recorded these doesn\'t share its maps with Apple Health, so there is nothing to draw. Use an export from Strava or Garmin Connect instead.' : '');
   const maybe = S.acts.filter(a => a.race);
   S.on = new Set(ranked(maybe).slice(0, recipe(60).maxRaces).map(a => a.id));
   // Apple Health keeps no race names, and Garmin names most things "City Running", so offer the year's biggest efforts to choose from.
   S.suggest = [...maybe, ...S.from === 'apple' || S.from === 'garmin' ? S.acts.filter(a => !a.race).sort((a, b) => b.moving - a.moving).slice(0, 8).sort((a, b) => a.date - b.date) : []].map(a => a.id);
-  renderMix();
+  pickFirst(); renderMix();
 }
 
 // ---- The cut: length and what to show off ----
 // rules.js decides what is possible. This only shows it.
 function renderMix() {
-  const skip = new Set([...S.places].filter(([, p]) => p.skip).map(([k]) => k)), away = findPlaces(S.acts, skip).filter(p => p.away >= AWAY).length;
+  const away = findPlaces(S.acts, skipped()).filter(p => p.away >= AWAY).length;
   const c = check(factsOf(S.acts, S.on.size, away), S.length, S.focus);
   S.length = c.length; S.focus = c.focus;
   const box = (home, type, key, label, on, why, pick) => {
@@ -150,7 +154,7 @@ function words(a) {
   if (!S.edits.has(a.id)) { const p = S.preset.details?.[a.name] ?? {}; S.edits.set(a.id, { name: a.name, result: p.result ?? hms(a.elapsed), place: p.place ?? '' }); }
   return S.edits.get(a.id);
 }
-function bibCard(a) {
+function bibCard(a, button = true) {
   const w = words(a);
   const input = (key, cls, label, extra) => el('input', { className: cls, value: w[key], ariaLabel: label, ...extra, oninput: e => { w[key] = e.target.value; fit(e.target); live(); } });
   const fit = i => i.classList.toggle('long', i.value.length > 8);
@@ -161,7 +165,7 @@ function bibCard(a) {
     el('div', { className: 'sheet' }, el('div', { className: 'strip' }, name), time,
       input('place', 'rplace', 'Placing', { placeholder: 'Add a placing', maxLength: 26 }),
       meta),
-    el('button', { type: 'button', className: 'text', textContent: 'Leave out', ariaLabel: `Leave out ${a.name}`, onclick: () => toggleRace(a, false) }));
+    ...button ? [el('button', { type: 'button', className: 'text', textContent: 'Leave out', ariaLabel: `Leave out ${a.name}`, onclick: () => toggleRace(a, false) })] : []);
   card.dataset.id = a.id; return card;
 }
 function renderRaces() {
@@ -186,6 +190,57 @@ function toggleRace(a, on) {
   if (on) document.querySelector(`.bib[data-id="${CSS.escape(a.id)}"] .rname`)?.focus({ preventScroll: true }); else $('addRace').focus({ preventScroll: true });
 }
 $('addRace').onchange = e => { const a = S.acts.find(a => a.id === e.target.value); if (a) toggleRace(a, true); };
+
+// ---- One race or workout ----
+const LEAD = {
+  year: 'Feed it your Strava, Garmin or Apple Health export. Get your year as a vertical video with real 3D mountains, 20 seconds to a minute long.',
+  race: 'Turn one race into a vertical video: your route over real 3D mountains, your biggest climb or fastest mile, and your time on a race bib. 15 to 30 seconds.',
+  workout: 'Turn one workout into a vertical video: your route over real 3D mountains, your biggest climb or fastest mile, and your totals. 15 to 30 seconds.',
+};
+/** The activity a race or workout film is about. */
+const picked = () => S.acts.find(a => a.id === S.pick[S.kind]);
+function showKind(kind) {
+  S.kind = document.body.dataset.kind = kind; for (const r of document.getElementsByName('kind')) r.checked = r.value === kind;
+  $('lead').textContent = LEAD[kind]; if (kind !== 'year' && S.acts.length) renderOne();
+}
+/** For a new export or year. A tab with nothing to show can't be chosen. */
+function pickFirst() {
+  for (const r of document.getElementsByName('kind')) if (r.value !== 'year') {
+    S.pick[r.value] = firstPick(S.acts, r.value, S.preset.pick?.[r.value])?.id ?? ''; r.disabled = !S.pick[r.value]; r.parentElement.title = r.disabled ? 'None of these activities has a route to draw' : '';
+  }
+  showKind(S.kind !== 'year' && !S.pick[S.kind] ? 'year' : S.kind);
+}
+/** The place to name, if it's safe to: somewhere away from home, or anywhere once "Hide where I live" is off. */
+function placeOf(a) {
+  const home = findPlaces(S.acts, skipped())[0], p = a.place; if (!p) return '';
+  return !$('privacy').checked || (p.away >= AWAY && home.acts.length >= 4) ? p.name : '';
+}
+const skipped = () => new Set([...S.places].filter(([, p]) => p.skip).map(([k]) => k));
+function renderOne() {
+  const a = picked(), race = S.kind === 'race'; if (!a) return;
+  $('oneTitle').textContent = race ? 'Which race' : 'Which workout';
+  fillMenu($('pick'), S.acts, S.kind, a.id, a => `${day(a)}  ${a.name}  (${far(a)})`);
+  const w = words(a), title = el('input', { value: w.name, maxLength: 34, ariaLabel: 'Title', oninput: e => { w.name = e.target.value; live(); } }), row = el('label', { className: 'field' }, el('span', { textContent: 'Title' }), title); row.dataset.seek = 1.2;
+  $('one').replaceChildren(race ? bibCard(a, false) : row);
+  $('where').value = S.where.get(a.id) ?? placeOf(a);
+  for (const n of RECAP_LENGTHS) {
+    let i = $('recapLengths').querySelector(`[value="${n}"]`);
+    if (!i) { i = el('input', { type: 'radio', name: 'recapLength', value: n, onchange: () => { S.recap = n; remember(); rebuildSoon(); } }); $('recapLengths').append(el('label', {}, i, el('span', { textContent: `${n} s` }))); }
+    i.checked = n === S.recap;
+  }
+}
+/** Says why part of the route is missing, when it isn't obvious. */
+function renderOneNote() {
+  const a = picked(), hide = $('privacy').checked && a?.track, s = !hide ? '' : !S.film.drawn ? 'This whole route is close to where you start or finish, so "Hide where I live" leaves nothing to draw. You can turn that off under Options.'
+    : !knowsHome(S.acts) ? 'The start and finish are left blank, because there isn\'t enough history here to tell where you live. If they aren\'t near your home, you can turn off "Hide where I live" under Options.' : '';
+  $('oneNote').hidden = !s; $('oneNote').textContent = s;
+}
+for (const r of document.getElementsByName('kind')) r.onchange = () => {
+  clearError(); glide($('edit'), () => showKind(r.value)); $('playSample').hidden = true;
+  if (S.acts.length) build({ at: 0, play: !calm || document.body.dataset.view === 'landing', keep: true });
+};
+$('pick').onchange = e => { S.pick[S.kind] = e.target.value; glide($('edit'), renderOne); build({ at: 0, keep: true }); };
+$('where').oninput = e => { S.where.set(picked().id, e.target.value); live(); };
 
 // ---- Places ----
 // Which places there are is only known once the film is built, so this list is drawn after each build.
@@ -258,7 +313,8 @@ const store = { get name() { return $('name').value; }, set name(v) { $('name').
 for (const k of ['units', 'theme']) Object.defineProperty(store, k, { get: () => $('edit').elements[k].value, set: v => { for (const r of $('edit').elements[k]) if (r.value === v) r.checked = true; } });
 Object.defineProperties(store, { length: { get: () => S.length, set: v => { S.length = +v || 30; } }, focus: { get: () => S.focus.join(' '), set: v => { S.focus = String(v).split(' ').filter(Boolean); } } });
 for (const k of ['showNext', 'mark']) Object.defineProperty(store, k, { get: () => $(k).checked, set: v => { $(k).checked = v !== false; } });
-const KEEP = ['name', 'units', 'theme', 'next', 'length', 'focus', 'showNext'];
+Object.defineProperty(store, 'recap', { get: () => S.recap, set: v => { S.recap = RECAP_LENGTHS.includes(+v) ? +v : 20; } });
+const KEEP = ['name', 'units', 'theme', 'next', 'length', 'focus', 'showNext', 'recap'];
 /** The list of races only matters when the film ends on next year. */
 function foldNext() { $('next').hidden = !store.showNext; $('nextNote').textContent = store.showNext ? 'The film closes with what\'s coming up. Add your races, or leave it empty to keep them quiet.' : `The film closes on your ${S.year} totals.`; }
 function restore() {
@@ -275,7 +331,18 @@ function live() {
   S.cfg.name = store.name.trim(); S.cfg.units = store.units; S.cfg.mark = store.mark; S.cfg.next = parseNext(store.next);
   S.cfg.home = S.home.trim(); S.cfg.places = Object.fromEntries([...S.places].map(([k, p]) => [k, p.name.trim()]));
   for (const id in S.cfg.races) { const w = S.edits.get(id); if (w) S.cfg.races[id] = { name: w.name.trim(), result: w.result.trim(), place: w.place.trim() }; }
+  if (S.cfg.kind) {
+    const a = picked(); S.cfg.where = (S.where.get(a.id) ?? S.cfg.auto).trim();
+    if (S.kind === 'race' && floorFor(a, S.cfg.races[a.id].name) !== S.cfg.floor) { S.cfg.floor = floorFor(a, S.cfg.races[a.id].name); rebuildSoon(); } // now called HYROX, or no longer
+  }
   if (!S.playing && !S.saving) show();
+}
+/** One activity, ready to film. */
+async function makeRecap(canvas, say) {
+  const a = picked(), race = S.kind === 'race'; if (S.detail?.id !== a.id) { const points = S.files ? await loadDetail(a, S.files) : sampleDetail(a); S.detail = { id: a.id, points }; }
+  const { points } = S.detail, auto = placeOf(a), w = { ...words(a) };
+  const cfg = { kind: S.kind, name: '', units: 'mi', theme: store.theme, length: S.recap, races: { [a.id]: w }, hideHome: $('privacy').checked, mark: store.mark, auto, named: !!auto, where: S.where.get(a.id) ?? auto, floor: race ? floorFor(a, w.name) : '' };
+  return [await createRecap(canvas, a, points, mayShow(points, S.acts, race, $('privacy').checked), cfg, say), cfg];
 }
 /**
  * Makes a new film. A change to the one on screen (keep) leaves it playing until the new one can fade in
@@ -285,19 +352,19 @@ async function build({ at = null, play = null, race = null, quiet = false, keep 
   clearTimeout(timer); timer = 0; const id = ++job; building = true; clearError(); $('save').disabled = true; keep &&= !!S.film; if (!keep) { play ??= S.playing; stop(); }
   const say = p => { if (id !== job) throw new Error('CANCELLED'); if (keep) updating(Math.max(.08, p)); else if (!quiet) busy('Building your mountains', p); };
   const cut = inCut(), chosen = S.acts.filter(a => cut.has(a.id)), canvas = el('canvas', { id: 'film', role: 'img', ariaLabel: 'Film preview' }); let film = null;
-  const cfg = { name: '', year: S.year, units: 'mi', theme: store.theme, races: Object.fromEntries(chosen.map(a => [a.id, { ...words(a) }])), next: [], length: S.length, focus: [...S.focus], showNext: store.showNext, mark: store.mark,
+  const kind = S.kind; let cfg = { name: '', year: S.year, units: 'mi', theme: store.theme, races: Object.fromEntries(chosen.map(a => [a.id, { ...words(a) }])), next: [], length: S.length, focus: [...S.focus], showNext: store.showNext, mark: store.mark,
     home: '', places: {}, hideHome: $('privacy').checked, skip: [...S.places].filter(([, p]) => p.skip).map(([k]) => k) };
   try {
-    say(0); film = await createFilm(canvas, prepareTracks(S.acts, cut, $('privacy').checked), cfg, say); say(1);
+    say(0); if (kind === 'year') film = await createFilm(canvas, prepareTracks(S.acts, cut, $('privacy').checked), cfg, say); else [film, cfg] = await makeRecap(canvas, say); say(1);
   } catch (e) {
     film?.dispose(); if (id !== job) return;
     building = false; busy(''); updating(null); $('save').disabled = !S.film; if (quiet) { console.warn(e); $('playSample').hidden = !!S.film; } else fail(e); return;
   }
   building = false; busy(''); updating(null); const old = S.film, len = film.timeline.time.length; play ??= S.playing;
   at ??= S.t * (old ? len / old.timeline.time.length : 1); // the same point of the year
-  S.film = film; S.cfg = cfg; S.t = at; $('scrub').max = len; $('nextPart').dataset.seek = len - 1;
+  S.film = film; S.cfg = cfg; S.t = at; $('scrub').max = len; if (kind === 'year') $('nextPart').dataset.seek = len - 1;
   if (race && raceTime(race)) { S.t = raceTime(race); play = false; }
-  glide($('edit'), () => { renderPlaces(); renderCut(); });
+  glide($('edit'), () => { if (kind === 'year') { renderPlaces(); renderCut(); } else renderOneNote(); });
   if (!play) stop(); live(); film.draw(S.t); dissolve(frame, canvas); old?.dispose();
   drawRidge($('ridge'), film.timeline); $('playSample').hidden = true; $('flat').hidden = !film.flat;
   $('play').disabled = $('scrub').disabled = $('save').disabled = false; mark(S.t); if (play && !S.playing) start();
@@ -312,11 +379,11 @@ const raceTime = id => { const b = S.film?.timeline.beats.find(b => b.race?.id =
 $('edit').onsubmit = e => e.preventDefault();
 $('name').oninput = live;
 $('year').onchange = async () => { stop(); $('panel').inert = true; try { await useYear(); $('panel').inert = false; await build({ at: 0, play: !calm }); } catch (e) { busy(''); fail(e); } finally { $('panel').inert = false; } };
-$('privacy').onchange = () => rebuildSoon();
+$('privacy').onchange = () => { if (S.kind !== 'year') renderOne(); rebuildSoon(); };
 $('showNext').onchange = () => { glide($('edit'), foldNext); remember(); rebuildSoon(); };
 $('mark').onchange = live;
 $('redraw').onclick = () => build({ keep: true });
-for (const r of $('edit').elements.units) r.onchange = () => { renderRaces(); if (S.film) renderPlaces(); live(); };
+for (const r of $('edit').elements.units) r.onchange = () => { renderRaces(); if (S.kind !== 'year') renderOne(); else if (S.film) renderPlaces(); live(); };
 for (const r of $('edit').elements.theme) r.onchange = () => { paintPage(); remember(); rebuildSoon(); };
 
 // Working on part of the film? Show that part.
@@ -356,7 +423,7 @@ $('scrub').oninput = e => { stop(); S.t = +e.target.value; show(); };
 
 // ---- Saving ----
 let url = '';
-const fileName = () => `humblebrag-${S.year}.mp4`;
+const fileName = () => `humblebrag-${S.kind === 'year' ? S.year : slug(words(picked()).name) || S.kind}.mp4`;
 $('save').onclick = async () => {
   clearError(); stop(); const note = $('saveNote').textContent, from = S.t;
   S.saving = new AbortController(); $('play').disabled = $('scrub').disabled = $('panel').inert = true; $('save').hidden = true; $('cancel').hidden = $('saveBar').hidden = false; $('saveBar').value = 0; let blob = null;
@@ -395,6 +462,7 @@ $('whatsNew').onclick = () => $('news').showModal();
 $('news').onclick = e => { if (e.target === $('news')) $('news').close(); }; // a click outside the box
 
 // ---- First visit: the sample film plays beside the instructions ----
+showKind('year');
 const SAMPLE_START = 15; // matches assets/sample-poster.jpg, so the still turns into the film
 paintPage();
 if (/iPhone/.test(navigator.userAgent)) { const r = document.querySelector('[name=source][value=apple]'); r.checked = true; r.onchange(); }

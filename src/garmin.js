@@ -2,17 +2,20 @@
 // The recordings are FIT files, packed in zips inside the zip. Their names and totals are in separate
 // "summarizedActivities" files. Garmin documents none of this and folder names have changed over the
 // years, so files are found by what they are, not by where they are.
+// It also takes activities saved one at a time, from Garmin, Strava or anywhere else: FIT, GPX or TCX.
 // The export also holds sleep, heart rate and other health records. Those are skipped.
+import { gunzipSync } from '../vendor/fflate.min.js';
 import { openZip } from './files.js';
-import { readFitSummary } from './tracks.js';
+import { readFitSummary, readDetail } from './tracks.js';
+import { measure } from './effort.js';
 import { looksLikeRace } from './strava.js';
 
-const SUMMARY = /summarizedActivities[^/]*\.json$/i, RECORDING = /\.(fit|gpx|tcx)$/i, ZIP = /\.zip$/i;
+const SUMMARY = /summarizedActivities[^/]*\.json$/i, RECORDING = /\.(fit|gpx|tcx)(\.gz)?$/i, ZIP = /\.zip$/i;
 const RACE = 1; // Garmin Connect's number for the event type "Race"
 const NEAR = 5 * 60000; // how far apart the two start times of one activity can be
 
 /** Strava and Apple Health exports are recognised first, so this only has to spot what is left. */
-export const isGarmin = files => [...files.keys()].some(k => SUMMARY.test(k) || /\.fit$/i.test(k) || ZIP.test(k) || /(^|\/)DI_CONNECT\//i.test(k));
+export const isGarmin = files => [...files.keys()].some(k => SUMMARY.test(k) || RECORDING.test(k) || ZIP.test(k) || /(^|\/)DI_CONNECT\//i.test(k));
 
 /** Adds what is in the inner zips to the list, as "outer.zip/inner.fit". */
 async function unpack(files, depth = 0) {
@@ -71,10 +74,13 @@ export function matchRecordings(acts, recordings) {
   for (const [, a, r] of pairs.sort((x, y) => x[0] - y[0])) if (!a.file && !used.has(r)) { a.file = r.file; used.add(r); }
 }
 
-/** When a GPX or TCX file (uploaded to Garmin by hand) starts and ends. */
-function textTimes(s) {
-  const t = [...s.matchAll(/<trkpt\b[\s\S]*?<time>\s*([^<\s]+)|<Trackpoint>\s*<Time>\s*([^<\s]+)/g)].map(m => +new Date(m[1] ?? m[2])).filter(Number.isFinite);
-  return t.length ? { date: new Date(t[0]), elapsed: (t.at(-1) - t[0]) / 1000 } : null;
+const TYPES = { running: 'Run', cycling: 'Ride', biking: 'Ride', walking: 'Walk', hiking: 'Hike', swimming: 'Swim', 1: 'Ride', 4: 'Hike', 9: 'Run', 10: 'Walk', 16: 'Swim' }; // Strava sometimes writes a number
+const plain = s => s.replace(/<!\[CDATA\[|\]\]>/g, '').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;|&#39;/g, "'").replace(/&amp;/g, '&').trim();
+/** The totals of a GPX or TCX file, added up from its points. null if it has no times, as with a planned route. */
+export function textSummary(path, data) {
+  const pts = readDetail(path, data), m = measure(pts, {}, false); if (!m.hasTime) return null;
+  const s = new TextDecoder().decode(/\.gz$/i.test(path) ? gunzipSync(data) : data), kind = plain(/<trk>[\s\S]*?<type>([^<]*)</.exec(s)?.[1] ?? /<Activity\s+Sport="([^"]*)"/.exec(s)?.[1] ?? '');
+  return { date: new Date(pts[0].time), elapsed: (pts.at(-1).time - pts[0].time) / 1000, moving: m.totals.secs, dist: m.totals.dist, gain: m.totals.gain, race: false, type: TYPES[kind.toLowerCase()] ?? (words(kind) || 'Workout'), name: plain(/<trk>\s*<name>([\s\S]*?)<\/name>/.exec(s)?.[1] ?? '') };
 }
 
 /** Returns the activities, and the list of files with the inner zips opened. onProgress gets 0..1. */
@@ -88,7 +94,7 @@ export async function readGarmin(source, onProgress = () => {}) {
   for (let i = 0; i < paths.length; i += 24) {
     await Promise.all(paths.slice(i, i + 24).map(async file => {
       try {
-        const data = await files.get(file)(), r = /\.fit$/i.test(file) ? readFitSummary(data) : textTimes(new TextDecoder().decode(data));
+        const data = await files.get(file)(), r = /\.fit(\.gz)?$/i.test(file) ? readFitSummary(/\.gz$/i.test(file) ? gunzipSync(data) : data) : textSummary(file, data);
         if (r) recordings.push({ ...r, file });
       } catch { /* not a recording we can use */ }
     }));
@@ -97,9 +103,9 @@ export async function readGarmin(source, onProgress = () => {}) {
   let acts;
   if (listed) { acts = foldLegs([...found.values()]); matchRecordings(acts, recordings); }
   else {
-    // No summary: single activities, or only part of the export. The FIT files hold enough by themselves.
+    // No summary: single activities, or only part of the export. The files hold enough by themselves.
     const once = new Map(recordings.filter(r => r.type).map(r => [`${+r.date}/${Math.round(r.elapsed)}`, r]));
-    acts = [...once.values()].map(r => ({ ...r, id: `g${+r.date}-${Math.round(r.elapsed)}`, name: r.type, marked: r.race, track: null }));
+    acts = [...once.values()].map(r => ({ ...r, id: `g${+r.date}-${Math.round(r.elapsed)}`, name: r.name || r.type, race: r.race || looksLikeRace(r.name ?? ''), marked: r.race, track: null }));
   }
   if (!acts.length) throw new Error('NO_ACTIVITIES');
   return { acts: acts.sort((a, b) => a.date - b.date), files };

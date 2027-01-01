@@ -5,13 +5,13 @@
 <!-- Privacy lock: only this page's own scripts may run, and the only outside requests allowed are for elevation maps. This also stops a web host from adding analytics. -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob:; media-src blob:; worker-src 'self' blob:; connect-src https://s3.amazonaws.com/elevation-tiles-prod/; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Humblebrag: your year of activity as a short video</title>
-<meta name="description" content="Drop in your Strava, Garmin or Apple Health export and get a vertical film of your year, 20 seconds to a minute long, with real 3D mountains. Free, and your data stays on your device.">
+<title>Humblebrag: your year, race or workout as a short video</title>
+<meta name="description" content="Drop in your Strava, Garmin or Apple Health export, or a single activity, and get a vertical film of your year, race or workout with real 3D mountains. Free, and your data stays on your device.">
 <!-- What a link looks like when it's shared. Previews need the full address, so change it in your own copy. -->
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Humblebrag">
 <meta property="og:title" content="The highlight reel your group chat didn't ask for">
-<meta property="og:description" content="Turn your Strava, Garmin or Apple Health export into a short film of your year, with real 3D mountains. Free, and your data stays on your device.">
+<meta property="og:description" content="Turn your Strava, Garmin or Apple Health export into a short film of your year, a race or a workout, with real 3D mountains. Free, and your data stays on your device.">
 <meta property="og:url" content="https://humblebrag.kylejsears.com/">
 <meta property="og:image" content="https://humblebrag.kylejsears.com/assets/share.jpg">
 <meta property="og:image:width" content="1200">
@@ -21,7 +21,7 @@
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230a1218'/%3E%3Cpath d='M3 25 12 9l5 8 3-4 9 12z' fill='%23ffd84d'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
-<body data-view="landing">
+<body data-view="landing" data-kind="year">
 <div class="app">
 
 <section class="stage" aria-label="Film">
@@ -58,14 +58,20 @@
   <p class="wordmark"><svg viewBox="0 0 32 24" aria-hidden="true"><path d="M1 22 11 4l6 9 3-4 11 13z"/></svg>Humblebrag <span class="by">by <a href="https://www.kylejsears.com/races" target="_blank" rel="noopener">Kyle J Sears</a></span></p>
   <div id="error" role="alert" hidden><p id="errorText"></p><button type="button" class="quiet" id="askAi">Copy a help message for ChatGPT or Claude</button></div>
 
+  <div class="seg" id="kinds" role="radiogroup" aria-label="What to make a film of">
+    <label><input type="radio" name="kind" value="year" checked><span>Year</span></label>
+    <label><input type="radio" name="kind" value="race"><span>Race</span></label>
+    <label><input type="radio" name="kind" value="workout"><span>Workout</span></label>
+  </div>
+
   <div id="landing">
     <h1>The highlight reel your group chat didn't ask for</h1>
-    <p class="lead">Feed it your Strava, Garmin or Apple Health export. Get your year as a vertical video with real 3D mountains, 20 seconds to a minute long.</p>
+    <p class="lead" id="lead"></p>
 
     <label id="drop" for="zip">
-      <input id="zip" type="file" accept=".zip,application/zip,.fit" multiple>
-      <span class="button">Choose your export</span>
-      <span class="hint">or drop the .zip anywhere on this page</span>
+      <input id="zip" type="file" accept=".zip,application/zip,.fit,.gpx,.tcx,.gz" multiple>
+      <span class="button">Choose your file</span>
+      <span class="hint">or drop it anywhere on this page</span>
     </label>
     <p class="row">
       <button type="button" class="text" id="sample">Try it with a made-up athlete</button>
@@ -83,6 +89,7 @@
           <label><input type="radio" name="source" value="apple"><span>Apple Health</span></label>
         </div>
       </div>
+      <p class="note" id="justOne">Only want one race or workout? You don't need the whole export. On strava.com in a web browser, open the activity, choose the <b>…</b> menu, then <b>Export GPX</b>. Bring that file here. A GPX, FIT or TCX file from anywhere else works too.</p>
       <ol id="howStrava">
         <li>On a computer or in your phone's browser (not the Strava app), sign in at <a href="https://www.strava.com/account" target="_blank" rel="noopener">strava.com/account</a>.</li>
         <li>Find "Download or Delete Your Account" and choose <b>Get Started</b>. You are not deleting anything.</li>
@@ -119,7 +126,19 @@
     </div>
     <p id="summary" class="note"></p>
 
-    <div class="mix">
+    <section class="for-one" aria-labelledby="oneTitle">
+      <h2 id="oneTitle">Which race</h2>
+      <label class="field"><select id="pick" aria-labelledby="oneTitle"></select></label>
+      <div id="one"></div>
+      <label class="field" data-seek="4"><span>Place</span> <input id="where" maxlength="28" placeholder="Not shown"></label>
+      <p class="note" id="oneNote" hidden></p>
+    </section>
+    <fieldset class="for-one">
+      <legend>Length</legend>
+      <div class="seg" id="recapLengths"></div>
+    </fieldset>
+
+    <div class="mix for-year">
       <fieldset>
         <legend>Length</legend>
         <div class="seg" id="lengths"></div>
@@ -133,7 +152,7 @@
       <p class="note" id="cut" role="status"></p>
     </div>
 
-    <section aria-labelledby="racesTitle">
+    <section class="for-year" aria-labelledby="racesTitle">
       <div class="between"><h2 id="racesTitle">Races</h2><p id="raceCount" class="note"></p></div>
       <p class="note" id="raceHint"></p>
       <div id="races" class="bibs"></div>
@@ -155,7 +174,7 @@
       </fieldset>
     </div>
 
-    <section aria-labelledby="placesTitle" id="placesPart" hidden>
+    <section class="for-year" aria-labelledby="placesTitle" id="placesPart" hidden>
       <details class="fold" open>
       <summary><h2 id="placesTitle">Places</h2><span id="placeCount" class="note"></span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></summary>
       <p class="note">Named after the nearest town. Type over a name to change it, or leave out a trip you'd rather keep to yourself.</p>
@@ -163,7 +182,7 @@
       </details>
     </section>
 
-    <section aria-labelledby="nextTitle" data-seek="29" id="nextPart">
+    <section class="for-year" aria-labelledby="nextTitle" data-seek="29" id="nextPart">
       <div class="toggle">
         <div><h2 id="nextTitle"><label for="showNext">End on next year</label></h2><p class="note" id="nextNote"></p></div>
         <input type="checkbox" role="switch" id="showNext" aria-describedby="nextNote" checked>

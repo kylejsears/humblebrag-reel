@@ -1,5 +1,5 @@
 // Turns a Strava export into a tidy list of activities.
-import { readTrack } from './tracks.js';
+import { readTrack, readDetail } from './tracks.js';
 import { metres } from './geo.js';
 
 export function parseCsv(text) {
@@ -96,6 +96,12 @@ export async function loadTracks(acts, files, onProgress = () => {}) {
   return bad;
 }
 
+/** Heights and times as well as the route, for one activity. */
+export async function loadDetail(a, files) {
+  const out = []; for (const p of [a.file].flat().filter(p => files.has(p))) out.push(...readDetail(p, await files.get(p)()));
+  return out;
+}
+
 const thin = (t, max) => { if (t.length <= max) return t; const s = (t.length - 1) / (max - 1); return Array.from({ length: max }, (_, i) => t[Math.round(i * s)]); };
 
 /**
@@ -106,18 +112,7 @@ const thin = (t, max) => { if (t.length <= max) return t; const s = (t.length - 
  * Returns simplified copies. The originals stay in memory and are never drawn when privacy is on.
  */
 export function prepareTracks(acts, chosenRaceIds, privacy = true) {
-  const zones = [];
-  if (privacy) {
-    const starts = [];
-    for (const a of acts) if (a.track) for (const p of [a.track[0], a.track.at(-1)]) {
-      const s = starts.find(s => metres(s.at, p) < 250);
-      if (s) s.n++; else starts.push({ at: p, n: 1 });
-    }
-    for (const s of starts) if (s.n >= 4) {
-      const [r1, r2] = crypto.getRandomValues(new Uint32Array(2)), ang = r1 / 2 ** 32 * 2 * Math.PI, d = 60 + r2 / 2 ** 32 * 160;
-      zones.push([s.at[0] + Math.cos(ang) * d / (111320 * Math.cos(s.at[1] * Math.PI / 180)), s.at[1] + Math.sin(ang) * d / 111320]);
-    }
-  }
+  const zones = privacy ? homeZones(acts) : [];
   return acts.map(a => {
     const race = chosenRaceIds.has(a.id);
     let t = a.track;
@@ -128,8 +123,40 @@ export function prepareTracks(acts, chosenRaceIds, privacy = true) {
         while (j > i && metres(t.at(-1), t[j]) < 200) j--;
         t = t.slice(i, j + 1);
       }
-      t = t.filter(p => !zones.some(z => metres(z, p) < 400));
+      t = t.filter(p => !zones.some(z => metres(z, p) < BLANK));
     }
     return { ...a, track: t && t.length > 2 ? thin(t, race ? 900 : 260) : null };
   });
+}
+
+const BLANK = 400; // metres
+/** The middle of a blank circle: near the spot, but off by a random amount. */
+function offCentre(at) {
+  const [r1, r2] = crypto.getRandomValues(new Uint32Array(2)), ang = r1 / 2 ** 32 * 2 * Math.PI, d = 60 + r2 / 2 ** 32 * 160;
+  return [at[0] + Math.cos(ang) * d / (111320 * Math.cos(at[1] * Math.PI / 180)), at[1] + Math.sin(ang) * d / 111320];
+}
+/** A blank circle for every spot where activities often start or finish. */
+function homeZones(acts) {
+  const starts = [];
+  for (const a of acts) if (a.track) for (const p of [a.track[0], a.track.at(-1)]) {
+    const s = starts.find(s => metres(s.at, p) < 250);
+    if (s) s.n++; else starts.push({ at: p, n: 1 });
+  }
+  return starts.filter(s => s.n >= 4).map(s => offCentre(s.at));
+}
+
+/** Whether there's enough history to tell where home is. */
+export const knowsHome = acts => homeZones(acts).length > 0;
+
+/**
+ * PRIVACY, for a film of one activity. Says which of its points may be drawn, as a list of true and false.
+ * The rules are the same as above. If there is too little history to tell where home is, such as a single file,
+ * the start and the finish each get a blank circle, races included.
+ */
+export function mayShow(points, acts, race, privacy = true) {
+  if (!privacy || !points.length) return points.map(() => true);
+  const at = points.map(p => [p.lon, p.lat]), home = homeZones(acts), zones = home.length ? home : [offCentre(at[0]), offCentre(at.at(-1))];
+  let i = 0, j = at.length - 1;
+  if (!race) { while (i < j && metres(at[0], at[i]) < 200) i++; while (j > i && metres(at.at(-1), at[j]) < 200) j--; }
+  return at.map((p, k) => k >= i && k <= j && !zones.some(z => metres(z, p) < BLANK));
 }
