@@ -1,7 +1,7 @@
 // The web page: takes the export, builds the film straight away, then lets you edit beside it.
 // body[data-view] says which panel is showing: landing, loading, edit or saved.
 import { openZip, openFileList, filesFromDrop } from './files.js';
-import { hasActivitiesCsv, readActivities, loadTracks, prepareTracks } from './strava.js';
+import { hasActivitiesCsv, readActivities, loadTracks, prepareTracks, floorFor } from './strava.js';
 import { findHealthXml, readHealth } from './apple.js';
 import { isGarmin, readGarmin } from './garmin.js';
 import { createFilm, hms } from './film.js';
@@ -153,11 +153,13 @@ function bibCard(a) {
   const w = words(a);
   const input = (key, cls, label, extra) => el('input', { className: cls, value: w[key], ariaLabel: label, ...extra, oninput: e => { w[key] = e.target.value; fit(e.target); live(); } });
   const fit = i => i.classList.toggle('long', i.value.length > 8);
+  const name = input('name', 'rname', 'Race name', { maxLength: 34 }); name.addEventListener('input', () => tell());
   const time = input('result', 'rtime', 'Time', { maxLength: 12 }); fit(time);
+  const meta = el('p', { className: 'meta' }), tell = () => { meta.textContent = `${day(a)}, ${far(a)}${floorFor(a, w.name) ? ', shown on a race floor' : a.track ? '' : ', no route to draw'}`; }; tell();
   const card = el('div', { className: 'bib' },
-    el('div', { className: 'sheet' }, el('div', { className: 'strip' }, input('name', 'rname', 'Race name', { maxLength: 34 })), time,
+    el('div', { className: 'sheet' }, el('div', { className: 'strip' }, name), time,
       input('place', 'rplace', 'Placing', { placeholder: 'Add a placing', maxLength: 26 }),
-      el('p', { className: 'meta', textContent: `${day(a)}, ${far(a)}${a.track ? '' : ', no route to draw'}` })),
+      meta),
     el('button', { type: 'button', className: 'text', textContent: 'Leave out', ariaLabel: `Leave out ${a.name}`, onclick: () => toggleRace(a, false) }));
   card.dataset.id = a.id; return card;
 }

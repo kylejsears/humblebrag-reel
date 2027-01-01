@@ -48,6 +48,7 @@ No file yet? Choose **Try it with a made-up athlete** on the page.
 | The land is flat | The mountain maps didn't download. Turn off any ad blocker for the page, then choose **Try again** under the film. |
 | "This browser can't save video" | Use an up-to-date Chrome, Edge or Safari on a computer. |
 | Apple Health shows workouts but no routes | Your watch or app doesn't share maps with Apple Health. Use Strava or Garmin instead. |
+| A HYROX or other fitness race shows hills instead of a race floor | Put HYROX in the name on its bib. |
 | A race is missing | Use **Add another activity** under the race bibs. |
 | The finish time looks wrong | Your watch may have kept running after the line. Type your official time over it. |
 | Saving is slow | Keep the tab open and in front. Older computers take several minutes. |

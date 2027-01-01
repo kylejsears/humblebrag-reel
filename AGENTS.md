@@ -44,6 +44,7 @@ Someone who has never used GitHub or a terminal. So:
 | `src/relief-worker.js`, `src/workshop.js` | Run `relief.js` on background threads, and remember recent results so small changes are quick |
 | `src/motion.js` | Fades, glides and the dissolve between films. Everything respects "reduce motion" |
 | `src/ribbons.js` | Route lines |
+| `src/arena.js` | The race floor for HYROX and other hybrid fitness races: the hall, the stations and the athletes' movements |
 | `src/globe.js` | The globe: opening, flights and the map |
 | `src/themes.js` | **Colours** |
 | `src/export.js` | MP4 saving (WebCodecs through Mediabunny) |
@@ -70,6 +71,7 @@ Times below are for 30 seconds. `TIMES` in `rules.js` has the others.
 |---|---|---|
 | 0 to 3 | Globe dives to the most-used area | `globeShot` |
 | 3 to 24 | The year in date order. Each trip starts with a flight across the globe, and each featured race interrupts with its own terrain and a race bib | `arriveShot`, `terrainShot`, `hud`, `bib` |
+| in place of terrain, for hybrid fitness races | The race floor: stations light up in order as the leader runs the loop | `floorShot` |
 | before the map | One shot for each number being shown off | `statShot` |
 | 22 to 24 | Everywhere the year went, only if there was travel | `mapShot` |
 | 24 to 27 | All routes light up, with totals | the `FILM.teaser` branch |
@@ -81,6 +83,7 @@ Times below are for 30 seconds. `TIMES` in `rules.js` has the others.
 - Text stays between `L` and `R` and between about y=250 and y=1560. Instagram's buttons cover the rest.
 - A "place" is a cluster of activities within 45 km. The largest is home. One 100 km or more from home counts as travel (`AWAY`). Trips get a flight for as long as they fit; the rest appear on the map.
 - While "Hide where I live" is on, never draw the home town's name or its labels, or an exact distance from home. `placeName()` and `farFrom()` in `film.js` handle this.
+- `floorFor()` in `strava.js` decides whether a race gets the race floor. It reads the name on the bib too, so typing "HYROX" there switches it at once. Name the stations only for a format whose line-up you have checked (`FLOORS` in `arena.js`). Others share an unlabelled floor.
 - Hills are exaggerated 1x to 5x, depending on how flat the area is.
 
 ## Common requests
@@ -88,6 +91,7 @@ Times below are for 30 seconds. `TIMES` in `rules.js` has the others.
 - **New colours:** copy a block in `src/themes.js`, rename it, edit the hex values (six digits, always). It appears in the menu by itself. For a light theme add `light: true`: `ink` is then the pale background, `paper` the dark text, and routes are drawn as solid ink instead of glowing. `node --test` checks that the text is readable.
 - **Different wording:** search `src/film.js` for the words.
 - **Race not detected:** `RACE_WORDS` and `NOT_RACE` in `src/strava.js`. Users can also add any activity by hand.
+- **Another fitness race format:** add it to `FLOORS` in `src/arena.js` with exactly eight stations, and to `floorFor()`. A new exercise is a new entry in `MOVES`.
 - **Timing:** `TIMES` and `recipe()` in `src/rules.js`.
 
 ## Publishing
