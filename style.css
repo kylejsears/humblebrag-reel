@@ -151,11 +151,11 @@ li::before { content: counter(n); position: absolute; left: 0; font: 800 24px/24
 #one:empty { display: none; }
 #one .bib { max-width: 400px; }
 section > .seg { justify-self: start; }
-#clipPart { display: grid; gap: 16px; }
-#clipPick { position: relative; display: inline-flex; align-items: center; font-weight: 600; cursor: pointer; }
-#clipPick:has(:focus-visible) { outline: 2px solid var(--fresh); outline-offset: 3px; }
-#clipPick.wait { opacity: .6; pointer-events: none; }
-#clipName { overflow-wrap: anywhere; }
+.own { display: grid; gap: 16px; }
+.choose { position: relative; display: inline-flex; align-items: center; font-weight: 600; cursor: pointer; }
+.choose:has(:focus-visible) { outline: 2px solid var(--fresh); outline-offset: 3px; }
+.choose.wait { opacity: .6; pointer-events: none; }
+.choose + .name { overflow-wrap: anywhere; }
 .from { display: grid; grid-template-columns: auto minmax(0, 1fr) 48px; gap: 16px; align-items: center; }
 .from input { width: 100%; height: 44px; margin: 0; }
 .from output { text-align: right; font-variant-numeric: tabular-nums; }

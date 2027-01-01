@@ -216,9 +216,9 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
       const v = t * 3 / FILM.intro; // written for a 3 s opening
       globeShot(t, easeInOut((v - 1.2) / 1.9), lerp(75, 0, easeOut(v / 2.4)));
       faded(1 - smooth(2.05, 2.4, v), () => {
-        scrim(1000, 1500, .85); const k = easeOut(t / .7);
-        text((s.name || 'My year').toUpperCase(), L, 1212 + (1 - k) * 60, 92, { sp: 1, max: R - L });
-        text(String(s.year), L - 14, 1520 + (1 - k) * 90, 372, { w: 800, color: T.fresh, max: R - L });
+        scrim(1000, 1500, .85); const k = easeOut(t / .7); // the slide starts just above the Humblebrag line, never on it
+        text((s.name || 'My year').toUpperCase(), L, 1212 + (1 - k) * 20, 92, { sp: 1, max: R - L });
+        text(String(s.year), L - 14, 1520 + (1 - k) * 30, 372, { w: 800, color: T.fresh, max: R - L });
       });
     } else if (t < FILM.finale) {
       const i = Math.max(0, tl.beats.findIndex(b => t < b.t1)), b = tl.beats[i];

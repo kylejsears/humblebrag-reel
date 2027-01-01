@@ -1,9 +1,19 @@
-// A person's own video, as the background of a race or workout film. It is read on their device and never leaves it.
-// The preview plays it in a hidden <video>, and the film's clock follows that. Saving reads the exact frames instead.
+// A person's own video or photo, as the background of a race or workout film. It is read on their device and never leaves it.
+// The preview plays a video in a hidden <video>, and the film's clock follows that. Saving reads the exact frames instead.
 import { Input, BlobSource, ALL_FORMATS, CanvasSink, EncodedPacketSink, EncodedAudioPacketSource, AudioSampleSink, AudioSampleSource, canEncodeAudio } from '../vendor/mediabunny.min.js';
 
 const W = 1080, H = 1920;
 export const SHORTEST = 6; // seconds: less than this leaves no time for the numbers
+
+/** Opens a photo. Throws PHOTO_UNREADABLE. Only the picture is kept, cropped to fill the film, so nothing else in the file (like its location) is. */
+export async function openPhoto(file) {
+  const url = URL.createObjectURL(file), img = new Image(); img.src = url;
+  try {
+    await img.decode(); const w = img.naturalWidth, h = img.naturalHeight, k = Math.max(W / w, H / h) * 1.1, c = document.createElement('canvas'), x = c.getContext('2d', { alpha: false }); // a little larger than the film, to stay sharp as it moves in
+    c.width = Math.round(W * 1.1); c.height = Math.round(H * 1.1); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.imageSmoothingQuality = 'high'; x.drawImage(img, (c.width - w * k) / 2, (c.height - h * k) / 2, w * k, h * k);
+    return { name: file.name, paint(ctx, zoom = 1) { ctx.drawImage(c, W * (1 - zoom) / 2, H * (1 - zoom) / 2, W * zoom, H * zoom); } };
+  } catch { throw new Error('PHOTO_UNREADABLE'); } finally { URL.revokeObjectURL(url); }
+}
 
 /** How long the film can be: as chosen, or as much of the clip as is left after its starting point. Cuts fall on half-seconds. */
 export const clipLength = (chosen, duration, start = 0) => Math.min(chosen, Math.floor((duration - start) * 2 + 1e-6) / 2);

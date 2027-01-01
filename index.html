@@ -143,14 +143,19 @@
       <div class="seg" role="radiogroup" aria-labelledby="bgTitle">
         <label><input type="radio" name="bg" value="land" checked><span>3D landscape</span></label>
         <label><input type="radio" name="bg" value="clip"><span>My video</span></label>
+        <label><input type="radio" name="bg" value="photo"><span>My photo</span></label>
       </div>
-      <div id="clipPart" hidden>
-        <p class="row"><label class="quiet" id="clipPick"><input type="file" id="clipFile" accept="video/*,.mov,.mp4,.m4v" class="sr"><span>Choose a video</span></label><span class="note" id="clipName"></span></p>
+      <div id="clipPart" class="own" hidden>
+        <p class="row"><label class="quiet choose" id="clipPick"><input type="file" id="clipFile" accept="video/*,.mov,.mp4,.m4v" class="sr"><span>Choose a video</span></label><span class="note name" id="clipName"></span></p>
         <div id="clipMore" class="rows" hidden>
           <label class="from"><b>Start at</b> <input type="range" id="clipStart" min="0" step="0.1" value="0"><output id="clipAt"></output></label>
           <label class="toggle"><span><b>Keep my video's sound</b><span class="note" id="soundNote"></span></span><input type="checkbox" role="switch" id="sound" checked></label>
         </div>
         <p class="note" id="clipNote"></p>
+      </div>
+      <div id="photoPart" class="own" hidden>
+        <p class="row"><label class="quiet choose" id="photoPick"><input type="file" id="photoFile" accept="image/*" class="sr"><span>Choose a photo</span></label><span class="note name" id="photoName"></span></p>
+        <p class="note">It fills the whole film, so a tall photo works best. The sides of a wide one are cropped off. Your photo stays on this device.</p>
       </div>
     </section>
 
@@ -211,6 +216,7 @@
       <h2 id="optionsTitle">Options</h2>
       <div class="rows">
         <label class="toggle"><span><b>Hide where I live</b><span class="note">Blanks out places you often start or finish, trims the ends off every route except featured races, and doesn't name your home town.</span></span><input type="checkbox" role="switch" id="privacy" checked></label>
+        <label class="toggle for-one"><span><b>Show the date</b><span class="note">On the title, the top of the film and the race bib.</span></span><input type="checkbox" role="switch" id="showDate" checked></label>
         <label class="toggle"><span><b>Show the Humblebrag line</b><span class="note">A small line at the bottom, so people can find this free tool.</span></span><input type="checkbox" role="switch" id="mark" checked></label>
       </div>
     </section>

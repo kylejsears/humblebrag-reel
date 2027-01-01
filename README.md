@@ -32,7 +32,7 @@ That link is it. It's a web page. No install, no account, free and open source.
 
 *Race or Workout:* Pick which one, and 15, 20 or 30 seconds. The film follows your route over the mountains, stops for your fastest split or biggest climb, and ends on a race bib or your totals. Fix the title, time and placing if you need to. The place is only named if it's away from home, or if you type it in.
 
-Want to be in it? Under **Background**, choose **My video** and pick a clip of at least 6 seconds. Your route, numbers and bib go on top. Choose where it starts and whether to keep its sound. Sideways videos are cropped to fit. This also works for workouts with no route, like weights.
+Want to be in it? Under **Background**, choose **My video** and pick a clip of at least 6 seconds. Your route, numbers and bib go on top. Choose where it starts and whether to keep its sound. Sideways videos are cropped to fit. Or choose **My photo** for a still picture. Both also work for workouts with no route, like weights.
 
 A small Humblebrag line sits at the bottom of every film, and you can turn it off.
 
@@ -48,7 +48,7 @@ No file yet? Choose **Try it with a made-up athlete** on the page.
 - **Featured races keep their full ends.** If a race starts at your door, don't feature it.
 - With only an activity or two, the page can't tell where you live. So it blanks both the start and the finish, races included.
 - To draw the mountains, the page downloads public elevation maps from Amazon's servers. Amazon can see which general areas were requested, but not your routes.
-- Your own video is never uploaded either, and the location saved inside it is left out of the film. But the picture itself can show your street, your house or other people.
+- Your own video or photo is never uploaded either, and the location saved inside it is left out of the film. But the picture itself can show your street, your house or other people.
 - Watch your film once before you post it. You know your neighbourhood better than the page does.
 
 ## Something isn't working
@@ -65,6 +65,7 @@ No file yet? Choose **Try it with a made-up athlete** on the page.
 | No clock, splits or climbing in a Race or Workout film | The file doesn't hold times or heights. Export the original file, or a GPX, from where you recorded it. |
 | My GPX file says there are no activities | It's probably a planned route, which has no times. Export the activity itself. |
 | The finish time looks wrong | Your watch may have kept running after the line. Type your official time over it. |
+| "This browser can't read that photo" | Save it as a JPEG or PNG. iPhone photos in the HEIC format open in Safari. |
 | "This browser can't read that video" | Use an up-to-date Chrome or Safari. On an iPhone, you can also choose **Settings**, **Camera**, **Formats**, **Most Compatible** before you film. |
 | Saving is slow | Keep the tab open and in front. Older computers take several minutes. |
 

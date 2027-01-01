@@ -19,7 +19,7 @@ Someone who has never used GitHub or a terminal. So:
 2. **"Hide where I live" stays on by default.** Don't weaken `prepareTracks()` in `src/strava.js`.
 3. **No build step.** `index.html` loads `src/*.js` directly as ES modules, and the host (Cloudflare, or GitHub Pages for copies) serves the folder as it is. Use relative paths. No CDN links: libraries live in `vendor/`.
 4. **`draw(t)` must depend only on `t`**, the film's inputs and, over someone's own video, the clip's frame for `t`. No `Date.now()` or `Math.random()` while drawing. The preview and saved video rely on this.
-5. Never commit Strava, Garmin or Apple Health exports, GPX/FIT/TCX files, anyone's clips or finished videos.
+5. Never commit Strava, Garmin or Apple Health exports, GPX/FIT/TCX files, anyone's clips, photos or finished videos.
 6. Don't copy Strava's logo, name styling or orange, or another creator's design.
 
 7. Anything people will notice gets an entry at the top of `src/changelog.js`, in plain words. Its first entry is the version number shown on the page.
@@ -43,7 +43,7 @@ Someone who has never used GitHub or a terminal. So:
 | `src/places.js` | Groups activities into places, names them, picks the trips worth showing |
 | `src/film.js` | Every shot and all text in the film of a year |
 | `src/recap.js` | The same for a film of one race or workout |
-| `src/footage.js` | Someone's own video as the background: opens the clip, plays it in the preview, gives exact frames and sound for saving |
+| `src/footage.js` | Someone's own video or photo as the background: `openPhoto()` keeps one cropped picture. For a clip, it plays it in the preview and gives exact frames and sound for saving |
 | `src/recap-editor.js` | Which activities a race or workout film can be about |
 | `src/studio.js` | What both films share: type, sky, bib, paper card, camera, terrain, race floor and globe shots, the wipe and the Humblebrag line |
 | `src/terrain.js` | Downloads elevation tiles and builds the 3D landscape |
@@ -102,15 +102,17 @@ Times below are for 20 seconds. `RECAPS` in `rules.js` has the others. All of it
 | 12.5 to 16 | The biggest climb on a hilly day, otherwise the fastest split. Skipped, and the route runs longer, if the file can't say | `stopShot` |
 | 16 to 20 | A race: the bib lands. A workout: its totals on a paper card | `finishShot` |
 
+- With "Show the date" off (`s.showDate`), the date is on no shot: title, header or bib. The title moves down to fill its space.
 - Never guess. No times in the file means no clock, pace or splits. No heights means no profile or climb.
 - Counters end on the activity's own totals. A race clock counts every second and stops on the time typed on the bib. A workout clock leaves out standing still.
 - Only points that `mayShow()` allows may be drawn, and a hidden stretch leaves a gap. Counters and the profile use the whole activity. With too little history to find home, the start and finish are both blanked, races included.
 - The place is named only if it's typed in, privacy is off, or it's `AWAY` from a home with enough history.
 
-#### Over their own video
+#### Over their own video or photo
 
 - "My video" under Background (`S.bg`, `S.clip` in `main.js`) passes the clip to `createRecap()` as `s.clip`. There is then no globe, terrain, race floor or wipe: the clip fills the screen, with the route as a small line drawing at the top right.
 - The film is as long as chosen, or as much of the clip as is left after its starting point (`clipLength()`), down to 6 seconds. `recapTimes()` works for any half-second between 6 and 30.
+- "My photo" (`S.photo`, `s.photo`) is laid out the same way. It fills the screen, cropped around its middle, and moves in slowly (`drift()` in `recap.js`). It can be any length and has no sound. In `recap.js`, `own` means whichever of the two is there. The film's `clip` is only ever a video, because playback and saving follow it.
 - In the preview the clip keeps the time and the film follows, so sound and picture stay together. Saving reads exact frames from the file instead.
 - AAC sound is copied as it is. Other sound is converted if the browser can. If it can't, the switch is off and says why. With sound off, the saved file has no sound track.
 - Only picture and sound are copied from a clip, never its location or other details. Keep it that way.
@@ -121,7 +123,7 @@ Times below are for 20 seconds. `RECAPS` in `rules.js` has the others. All of it
 - `recipe(length, focus)` sets how many races and trips fit and how long each shot wants to be (`want`) and can shrink to (`min`). `buildTimeline()` adds trips while everything fits at `min`, then lengthens shots as far as there's room. `check()` corrects impossible choices and gives the reason shown in the editor.
 - To add something to show off: add it to `FOCUS` (and `STATS` if it has its own shot), then draw it in `spotlight.js` and `statShot`. Comparisons must be true: round down, never up.
 - Cuts fall on half-seconds, to match 120 BPM music. The contour wipe is only for somewhere new: the first landing, each flight, and next year (`wipes` in `timeline.js`). Every other cut is straight, so the first frame of each shot is seen: check it.
-- Text stays between `L` and `R` and between about y=250 and y=1560. Instagram's buttons cover the rest. Only the Humblebrag line (`mark()`) sits lower, at y=1592. Keep other words clear of it.
+- Text stays between `L` and `R` and between about y=250 and y=1560. Instagram's buttons cover the rest. Only the Humblebrag line (`mark()`) sits lower, at y=1592. Keep other words clear of it, on the first frame of a slide too.
 - Never write a year in the code or on the page. It comes from `S.year`.
 - A "place" is a cluster of activities within 45 km. The largest is home. One 100 km or more from home counts as travel (`AWAY`). Trips get a flight for as long as they fit; the rest appear on the map.
 - While "Hide where I live" is on, never draw the home town's name or its labels, or an exact distance from home. `placeName()` and `farFrom()` in `film.js`, and `placeOf()` in `main.js`, handle this.

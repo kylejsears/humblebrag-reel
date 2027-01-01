@@ -74,7 +74,8 @@ test('one GPX file is enough, and a planned route is not', async () => {
 test('privacy: one file alone hides its start and finish, races too', () => {
   const pts = line(6000), one = [{ id: 'a', track: pts.map(p => [p.lon, p.lat]) }]; assert.equal(knowsHome(one), false);
   for (let run = 0; run < 40; run++) for (const race of [true, false]) { const show = mayShow(pts, one, race); assert.ok(show.includes(true)); pts.forEach((p, i) => { if (show[i]) for (const end of [pts[0], pts.at(-1)]) assert.ok(metres([p.lon, p.lat], [end.lon, end.lat]) > 175); }); }
-  assert.ok(!mayShow(line(500), one, true).includes(true)); assert.ok(!mayShow(pts, one, true, false).includes(false)); assert.deepEqual(mayShow([], one, true), []);
+  for (let run = 0; run < 200; run++) assert.ok(!mayShow(line(350), one, true).includes(true)); // each circle reaches at least 180 m from its end, so this short a route never shows
+  assert.ok(!mayShow(pts, one, true, false).includes(false)); assert.deepEqual(mayShow([], one, true), []);
 });
 test('privacy: with a known home, one activity follows the same rules as the year', () => {
   const pts = line(6000), acts = Array.from({ length: 6 }, (_, i) => ({ id: `${i}`, track: pts.map(p => [p.lon, p.lat]) })); assert.ok(knowsHome(acts));

@@ -7,7 +7,7 @@ import { isGarmin, readGarmin } from './garmin.js';
 import { createFilm } from './film.js';
 import { createRecap } from './recap.js';
 import { canFilm, firstPick, fillMenu, slug } from './recap-editor.js';
-import { openFootage, clipLength, SHORTEST } from './footage.js';
+import { openFootage, openPhoto, clipLength, SHORTEST } from './footage.js';
 import { hms } from './studio.js';
 import { saveVideo } from './export.js';
 import { sampleData, sampleDetail } from './sample.js';
@@ -28,7 +28,7 @@ const S = {
   length: 30, focus: [], added: new Set(), // the cut, and races picked by hand (they go first)
   home: '', places: new Map(), // the words for home, and {name, when, away, skip} for each place travelled to
   kind: 'year', pick: { race: '', workout: '' }, where: new Map(), recap: 20, detail: null, // the kind of film; for one activity: which, where it was, how long, and its heights and times
-  sound: true, bg: 'land', clip: null, // what's behind it: the landscape, or their own video
+  sound: true, bg: 'land', clip: null, photo: null, // what's behind it: the landscape, or their own video or photo
   film: null, cfg: null, t: 0, playing: false, saving: null, loading: false,
 };
 const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, small = matchMedia('(max-width: 860px)');
@@ -41,6 +41,8 @@ const MESSAGES = {
   CLIP_UNREADABLE: 'This browser can\'t read that video. Try an up-to-date Chrome or Safari. If it came from an iPhone, you can also set Camera to "Most Compatible" (Settings, Camera, Formats) before you film.',
   CLIP_SHORT: `That video is too short. It needs to be at least ${SHORTEST} seconds long.`,
   CLIP_FIRST: 'That\'s a video, and it needs an activity to go with it. Bring your export or a GPX, FIT or TCX file first, then choose Race or Workout and add the video under Background.',
+  PHOTO_UNREADABLE: 'This browser can\'t read that photo. Save it as a JPEG or PNG and try again. iPhone photos in the HEIC format open in Safari.',
+  PHOTO_FIRST: 'That\'s a photo, and it needs an activity to go with it. Bring your export or a GPX, FIT or TCX file first, then choose Race or Workout and add the photo under Background.',
   NO_3D: 'This browser couldn\'t start 3D graphics. Close other tabs and reload, or open this page in Chrome on a computer.',
 };
 function fail(e) {
@@ -68,6 +70,7 @@ function view(name) {
 async function load(files) {
   if (S.loading || S.saving) return;
   if (files.length === 1 && isVideo(files[0])) { if (document.body.dataset.view !== 'edit' || S.kind === 'year') return fail(new Error('CLIP_FIRST')); return useClip(files[0]); }
+  if (files.length === 1 && isPhoto(files[0])) { if (document.body.dataset.view !== 'edit' || S.kind === 'year') return fail(new Error('PHOTO_FIRST')); return usePhoto(files[0]); }
   const from = document.body.dataset.view; S.loading = true; job++; stop(); clearError(); view('loading'); $('playSample').hidden = true; busy('Opening your export');
   try {
     const single = files.length === 1 && !files[0].webkitRelativePath && !files[0].relPath && !/\.(fit|gpx|tcx)(\.gz)?$/i.test(files[0].name);
@@ -99,7 +102,7 @@ $('sample').onclick = () => { clearError(); view('edit'); if (!S.film && !buildi
 $('restart').onclick = async () => { clearError(); stop(); view('landing'); if (!S.preset.name) { await sample(); await build({ at: 0, play: !calm }); } };
 
 function ready(acts, files) {
-  S.all = acts; S.files = files; S.edits.clear(); S.places.clear(); S.home = ''; S.added.clear(); S.pick = { race: '', workout: '' }; S.where.clear(); S.detail = null; S.bg = 'land'; setClip(null);
+  S.all = acts; S.files = files; S.edits.clear(); S.places.clear(); S.home = ''; S.added.clear(); S.pick = { race: '', workout: '' }; S.where.clear(); S.detail = null; S.bg = 'land'; setClip(null); S.photo = null;
   const count = {}; for (const a of acts) count[a.date.getFullYear()] = (count[a.date.getFullYear()] ?? 0) + 1;
   const years = Object.keys(count).map(Number).sort((a, b) => b - a);
   // In January the newest year has hardly begun, so offer the last full one.
@@ -238,7 +241,7 @@ function renderOne() {
 }
 /** Says why part of the route is missing, when it isn't obvious. */
 function renderOneNote() {
-  const a = picked(), hide = $('privacy').checked && a?.track, s = !canFilm(a, S.kind, words(a).name, !!behind()) ? 'This one has no route to draw. Choose "My video" below to put your own footage behind it.' : !hide || (behind() && S.kind === 'race' && floorFor(a, words(a).name)) ? '' : !S.film.drawn ? 'This whole route is close to where you start or finish, so "Hide where I live" leaves nothing to draw. You can turn that off under Options.'
+  const a = picked(), hide = $('privacy').checked && a?.track, s = !canFilm(a, S.kind, words(a).name, !!behind()) ? 'This one has no route to draw. Choose "My video" or "My photo" below to put your own picture behind it.' : !hide || (behind() && S.kind === 'race' && floorFor(a, words(a).name)) ? '' : !S.film.drawn ? 'This whole route is close to where you start or finish, so "Hide where I live" leaves nothing to draw. You can turn that off under Options.'
     : !knowsHome(S.acts) ? 'The start and finish are left blank, because there isn\'t enough history here to tell where you live. If they aren\'t near your home, you can turn off "Hide where I live" under Options.' : '';
   $('oneNote').hidden = !s; $('oneNote').textContent = s;
 }
@@ -249,14 +252,16 @@ for (const r of document.getElementsByName('kind')) r.onchange = () => {
 $('pick').onchange = e => { S.pick[S.kind] = e.target.value; glide($('edit'), renderOne); build({ at: 0, keep: true }); };
 $('where').oninput = e => { S.where.set(picked().id, e.target.value); live(); };
 
-// ---- Their own video ----
+// ---- Their own video or photo ----
+const isPhoto = f => /^image\//.test(f.type) || /\.(jpe?g|png|webp|avif|hei[cf])$/i.test(f.name);
 const isVideo = f => /^video\//.test(f.type) || /\.(mov|mp4|m4v)$/i.test(f.name), mmss = t => `${Math.floor(t / 60)}:${String(Math.floor(t % 60)).padStart(2, '0')}`;
-/** The clip this film uses, if any. */
-const behind = () => S.kind !== 'year' && S.bg === 'clip' ? S.clip : null;
+/** The clip or photo this film uses, if any. */
+const clipNow = () => S.kind !== 'year' && S.bg === 'clip' ? S.clip : null, photoNow = () => S.kind !== 'year' && S.bg === 'photo' ? S.photo : null, behind = () => clipNow() ?? photoNow();
 /** The film on screen may still be using the old clip. If so, build() lets go of it. */
 function setClip(clip) { const old = S.clip; S.clip = clip; if (old && old !== S.film?.clip) old.dispose(); if (clip) clip.onframe = () => { if (!S.playing && !S.saving && S.film?.clip === clip) S.film.draw(S.t); }; }
 function renderClip() {
   const c = S.clip, on = S.bg === 'clip'; for (const r of document.getElementsByName('bg')) r.checked = r.value === S.bg;
+  $('photoPart').hidden = S.bg !== 'photo'; $('photoPick').lastChild.textContent = S.photo ? 'Choose another' : 'Choose a photo'; $('photoName').textContent = S.photo?.name ?? '';
   $('clipPart').hidden = !on; $('clipMore').hidden = !c; $('clipPick').lastChild.textContent = c ? 'Choose another' : 'Choose a video'; $('clipName').textContent = c ? `${c.name}, ${mmss(c.duration)}` : '';
   if (c) { $('clipStart').max = Math.max(0, c.duration - SHORTEST); $('clipStart').disabled = c.duration - SHORTEST < .1; $('clipStart').value = c.start; }
   $('sound').disabled = !!c?.silent; $('sound').checked = S.sound && !c?.silent; $('soundNote').textContent = c?.silent || (S.sound ? 'Saved with the film.' : 'Saved without sound, ready for a song when you post.');
@@ -267,17 +272,25 @@ function tellClip() {
   $('clipNote').textContent = (c && len < S.recap ? `There are ${len} seconds of video from here, so the film is ${len} seconds long. ` : '') + 'Your video stays on this device. Watch it through before you post: it can show your street, your house or other people.';
   tellSave();
 }
-function tellSave() { if (!S.saving) $('saveNote').textContent = `1080 × 1920 MP4, ${behind() && S.sound && !S.clip.silent ? 'with your video\'s sound' : 'no sound'}`; }
+function tellSave() { if (!S.saving) $('saveNote').textContent = `1080 × 1920 MP4, ${clipNow() && S.sound && !S.clip.silent ? 'with your video\'s sound' : 'no sound'}`; }
 let opening = 0;
 async function useClip(file) {
-  const id = ++opening; clearError(); S.bg = 'clip'; renderClip(); $('clipPick').classList.add('wait'); $('clipName').textContent = 'Opening your video';
+  const id = ++opening; clearError(); S.bg = 'clip'; renderClip(); $('photoPick').classList.remove('wait'); $('clipPick').classList.add('wait'); $('clipName').textContent = 'Opening your video';
   try {
     const clip = await openFootage(file); if (id !== opening || S.bg !== 'clip') return clip.dispose();
     setClip(clip); glide($('edit'), renderOne); build({ at: 0, play: true, keep: true });
   } catch (e) { if (id === opening) { renderClip(); fail(e); } } finally { if (id === opening) $('clipPick').classList.remove('wait'); }
 }
+async function usePhoto(file) {
+  const id = ++opening; clearError(); S.bg = 'photo'; renderClip(); $('clipPick').classList.remove('wait'); $('photoPick').classList.add('wait'); $('photoName').textContent = 'Opening your photo';
+  try {
+    const photo = await openPhoto(file); if (id !== opening) return;
+    S.photo = photo; glide($('edit'), renderOne); build({ at: 0, keep: true });
+  } catch (e) { if (id === opening) { renderClip(); fail(e); } } finally { if (id === opening) $('photoPick').classList.remove('wait'); }
+}
+$('photoFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) usePhoto(f); };
 $('clipFile').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) useClip(f); };
-for (const r of document.getElementsByName('bg')) r.onchange = () => { opening++; $('clipPick').classList.remove('wait'); S.bg = r.value; glide($('edit'), renderOne); if (S.clip) build({ at: 0, keep: true }); };
+for (const r of document.getElementsByName('bg')) r.onchange = () => { opening++; for (const id of ['clipPick', 'photoPick']) $(id).classList.remove('wait'); S.bg = r.value; glide($('edit'), renderOne); if (building || behind() !== (S.film?.own ?? null)) build({ at: 0, keep: true }); };
 $('clipStart').oninput = e => { stop(); S.clip.start = +e.target.value; tellClip(); S.t = 0; show(); };
 $('clipStart').onchange = () => { if (S.film?.clip && clipLength(S.recap, S.clip.duration, S.clip.start) !== S.film.timeline.time.length) rebuildSoon(); };
 $('sound').onchange = e => { S.sound = e.target.checked; S.clip?.sound(S.sound); renderClip(); remember(); };
@@ -352,15 +365,15 @@ if (!/^en-US|^en$/.test(navigator.language)) $('edit').elements.units.value = 'k
 const store = { get name() { return $('name').value; }, set name(v) { $('name').value = v; }, get next() { return nextText(); }, set next(v) { setNext(v); } };
 for (const k of ['units', 'theme']) Object.defineProperty(store, k, { get: () => $('edit').elements[k].value, set: v => { for (const r of $('edit').elements[k]) if (r.value === v) r.checked = true; } });
 Object.defineProperties(store, { length: { get: () => S.length, set: v => { S.length = +v || 30; } }, focus: { get: () => S.focus.join(' '), set: v => { S.focus = String(v).split(' ').filter(Boolean); } } });
-for (const k of ['showNext', 'mark']) Object.defineProperty(store, k, { get: () => $(k).checked, set: v => { $(k).checked = v !== false; } });
+for (const k of ['showNext', 'showDate', 'mark']) Object.defineProperty(store, k, { get: () => $(k).checked, set: v => { $(k).checked = v !== false; } });
 Object.defineProperty(store, 'recap', { get: () => S.recap, set: v => { S.recap = RECAP_LENGTHS.includes(+v) ? +v : 20; } });
 Object.defineProperty(store, 'sound', { get: () => S.sound, set: v => { S.sound = v !== false; } });
-const KEEP = ['name', 'units', 'theme', 'next', 'length', 'focus', 'showNext', 'recap', 'sound'];
+const KEEP = ['name', 'units', 'theme', 'next', 'length', 'focus', 'showNext', 'showDate', 'recap', 'sound'];
 /** The list of races only matters when the film ends on next year. */
 function foldNext() { $('next').hidden = !store.showNext; $('nextNote').textContent = store.showNext ? 'The film closes with what\'s coming up. Add your races, or leave it empty to keep them quiet.' : `The film closes on your ${S.year} totals.`; }
 function restore() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('humblebrag') ?? '{}'); } catch { /* storage is optional */ }
-  for (const k of KEEP) store[k] = o[k] ?? (k === 'name' || k === 'next' ? '' : k === 'showNext' ? true : store[k]); paintPage();
+  for (const k of KEEP) store[k] = o[k] ?? (k === 'name' || k === 'next' ? '' : k === 'showNext' || k === 'showDate' ? true : store[k]); paintPage();
 }
 function remember() { if (S.preset.name) return; try { localStorage.setItem('humblebrag', JSON.stringify(Object.fromEntries(KEEP.map(k => [k, store[k]])))); } catch { /* storage is optional */ } }
 
@@ -369,7 +382,7 @@ let job = 0, building = false, timer = 0;
 /** Words and units: the film reads these every frame, so changing them is instant. */
 function live() {
   remember(); if (!S.cfg) return;
-  S.cfg.name = store.name.trim(); S.cfg.units = store.units; S.cfg.mark = store.mark; S.cfg.next = parseNext(store.next);
+  S.cfg.name = store.name.trim(); S.cfg.units = store.units; S.cfg.mark = store.mark; S.cfg.showDate = store.showDate; S.cfg.next = parseNext(store.next);
   S.cfg.home = S.home.trim(); S.cfg.places = Object.fromEntries([...S.places].map(([k, p]) => [k, p.name.trim()]));
   for (const id in S.cfg.races) { const w = S.edits.get(id); if (w) S.cfg.races[id] = { name: w.name.trim(), result: w.result.trim(), place: w.place.trim() }; }
   if (S.cfg.kind) {
@@ -382,7 +395,7 @@ function live() {
 async function makeRecap(canvas, say) {
   const a = picked(), race = S.kind === 'race'; if (S.detail?.id !== a.id) { const points = S.files ? await loadDetail(a, S.files) : sampleDetail(a); S.detail = { id: a.id, points }; }
   const { points } = S.detail, auto = placeOf(a), w = { ...words(a) };
-  const cfg = { kind: S.kind, name: '', units: 'mi', theme: store.theme, length: behind() ? clipLength(S.recap, S.clip.duration, S.clip.start) : S.recap, races: { [a.id]: w }, hideHome: $('privacy').checked, mark: store.mark, auto, clip: behind(), named: !!auto, where: S.where.get(a.id) ?? auto, floor: race ? floorFor(a, w.name) : '' };
+  const cfg = { kind: S.kind, name: '', units: 'mi', theme: store.theme, length: clipNow() ? clipLength(S.recap, S.clip.duration, S.clip.start) : S.recap, races: { [a.id]: w }, hideHome: $('privacy').checked, mark: store.mark, showDate: store.showDate, auto, clip: clipNow(), photo: photoNow(), named: !!auto, where: S.where.get(a.id) ?? auto, floor: race ? floorFor(a, w.name) : '' };
   return [await createRecap(canvas, a, points, mayShow(points, S.acts, race, $('privacy').checked), cfg, say), cfg];
 }
 /**
@@ -424,7 +437,7 @@ $('name').oninput = live;
 $('year').onchange = async () => { stop(); $('panel').inert = true; try { await useYear(); $('panel').inert = false; await build({ at: 0, play: !calm }); } catch (e) { busy(''); fail(e); } finally { $('panel').inert = false; } };
 $('privacy').onchange = () => { if (S.kind !== 'year') renderOne(); rebuildSoon(); };
 $('showNext').onchange = () => { glide($('edit'), foldNext); remember(); rebuildSoon(); };
-$('mark').onchange = live;
+$('mark').onchange = $('showDate').onchange = live;
 $('redraw').onclick = () => build({ keep: true });
 for (const r of $('edit').elements.units) r.onchange = () => { renderRaces(); if (S.kind !== 'year') renderOne(); else if (S.film) renderPlaces(); live(); };
 for (const r of $('edit').elements.theme) r.onchange = () => { paintPage(); remember(); rebuildSoon(); };
