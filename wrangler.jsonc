@@ -3,5 +3,7 @@
   "name": "humblebrag-reel",
   "compatibility_date": "2026-12-30",
   "assets": { "directory": "." },
-  "routes": [{ "pattern": "humblebrag.kylejsears.com", "custom_domain": true }]
+  "routes": [{ "pattern": "humblebrag.kylejsears.com", "custom_domain": true }],
+  // Cloudflare needs this, even empty, to build a preview of a branch or pull request.
+  "previews": {}
 }
