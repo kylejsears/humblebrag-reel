@@ -15,8 +15,8 @@ export const FPS = 30;
  *   map     everywhere the year went (only if there was travel)
  * How many of each, and how long, comes from recipe() in rules.js.
  */
-export function buildTimeline(acts, raceIds, skip, { length = 30, focus = [] } = {}) {
-  const rule = recipe(length, focus), { time } = rule, total = time.finale - time.intro;
+export function buildTimeline(acts, raceIds, skip, { length = 30, focus = [], next = true } = {}) {
+  const rule = recipe(length, focus, next), { time } = rule, total = time.finale - time.intro;
   acts = [...acts].sort((a, b) => a.date - b.date);
   const places = findPlaces(acts, skip), home = places[0] ?? null;
   const races = acts.filter(a => raceIds.has(a.id)).slice(0, rule.maxRaces), isRace = new Set(races), ids = new Set(races.map(a => a.id));
@@ -89,7 +89,7 @@ export function buildTimeline(acts, raceIds, skip, { length = 30, focus = [] } =
     beats.push(beat); t += len;
   }
   // The contour wipe means "somewhere new": the first landing, each flight, and next year. Every other cut is straight.
-  const wipes = [...new Set([time.intro, ...beats.filter(b => b.kind === 'arrive').map(b => b.t0), time.teaser])];
+  const wipes = [...new Set([time.intro, ...beats.filter(b => b.kind === 'arrive').map(b => b.t0), ...next ? [time.teaser] : []])];
   return { acts, places, home, races, beats, time, rule, wipes, away: places.filter(p => p.away >= AWAY) };
 }
 

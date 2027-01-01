@@ -24,7 +24,7 @@ That link is it. It's a web page. No install, no account, free and open source.
 
 **2. Open [Humblebrag](https://humblebrag.kylejsears.com/)** and drop in the file. For the best experience, use a computer.
 
-**3. Watch it, then fix it up.** Your film is built straight away, and you edit beside it. Choose a length (20, 30 or 45 seconds, or a minute) and what to show off: races, travel, distance, climbing, time, or how often you showed up. Type your official times and placings on the race bibs, leave out any race you'd rather forget, rename or leave out the places you travelled to, pick the colours, and add next year's races if you have any planned.
+**3. Watch it, then fix it up.** Your film is built straight away, and you edit beside it. Choose a length (20, 30 or 45 seconds, or a minute) and what to show off: races, travel, distance, climbing, time, or how often you showed up. Type your official times and placings on the race bibs, leave out any race you'd rather forget, rename or leave out the places you travelled to, pick the colours, and add next year's races if you have any planned, or leave next year off the end. A small Humblebrag line sits at the bottom of the film, and you can turn it off.
 
 **4. Choose "Save video".** Post it anywhere that takes vertical video, and add audio there. Share this tool with your friends so they can be as cool as you are.
 

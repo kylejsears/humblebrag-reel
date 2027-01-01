@@ -22,11 +22,14 @@ export const FOCUS = {
 };
 export const STATS = ['distance', 'climb', 'time', 'days']; // these get a shot of their own
 
-/** What a film of this length, with this emphasis, is made of. */
-export function recipe(length = 30, focus = []) {
+/** Without next year at the end, the year gets most of that time and the totals hold half a second longer. */
+const withoutNext = T => ({ ...T, finale: T.finale + T.length - T.teaser - .5, teaser: T.length });
+
+/** What a film of this length, with this emphasis, is made of. next: whether it ends on next year. */
+export function recipe(length = 30, focus = [], next = true) {
   const at = (...v) => v[LENGTHS.indexOf(length)], races = focus.includes('races'), travel = focus.includes('travel'), only = focus.length > 0;
   return {
-    time: TIMES[length],
+    time: next ? TIMES[length] : withoutNext(TIMES[length]),
     maxFocus: at(1, 2, 3, 4),
     // Emphasise something and it gets more and longer shots. Everything else makes room.
     maxRaces: races ? at(4, 6, 10, 12) : only ? at(2, 4, 6, 8) : at(3, 6, 8, 12),

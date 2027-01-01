@@ -11,6 +11,7 @@ import { buildRibbons } from './ribbons.js';
 import { buildGlobe, onGlobe } from './globe.js';
 import { buildArena, FLOORS } from './arena.js';
 import { floorFor } from './strava.js';
+import { MARK } from './mark.js';
 import { longestHop, timesUp, dayStats, monthHours, drawClimb, drawMarathons, drawTime, drawDays } from './spotlight.js';
 
 THREE.ColorManagement.enabled = false;
@@ -37,14 +38,14 @@ const num = n => Math.round(n).toLocaleString('en-US');
  * acts: this year's activities from prepareTracks().
  * s: { name, year, units:'mi'|'km', theme, races:{id:{name,result,place}}, next:[{when,name}],
  *      places:{key:name}, home:name, hideHome:true|false, skip:[keys of places to leave out],
- *      length:20|30|45|60, focus:[keys from FOCUS in rules.js] }
- * The page may change name, units, next, home, and the words inside races and places at any time
- * and draw again. A different year, theme, length, focus, or set of races or places needs a new film.
+ *      length:20|30|45|60, focus:[keys from FOCUS in rules.js], showNext:true|false, mark:true|false }
+ * The page may change name, units, next, home, mark, and the words inside races and places at any time
+ * and draw again. A different year, theme, length, focus, showNext, or set of races or places needs a new film.
  */
 export async function createFilm(canvas, acts, s, onProgress = () => {}) {
   const T = THEMES[s.theme] ?? THEMES.alpenglow, ctx = canvas.getContext('2d', { alpha: false });
   canvas.width = W; canvas.height = H;
-  const tl = buildTimeline(acts, new Set(Object.keys(s.races)), new Set(s.skip), { length: s.length, focus: s.focus }), FILM = tl.time, { lead } = tl.rule;
+  const tl = buildTimeline(acts, new Set(Object.keys(s.races)), new Set(s.skip), { length: s.length, focus: s.focus, next: s.showNext !== false }), FILM = tl.time, { lead } = tl.rule;
   // Never name the home town while "Hide where I live" is on, unless the person typed a name themselves.
   const placeName = p => !p ? '' : p === tl.home ? s.home || (s.hideHome === false ? p.name : tl.away.length ? 'Home' : '') : s.places?.[p.key] || (s.hideHome !== false && p.away < AWAY ? '' : p.name);
   let metric, dU, cU; // set at the top of draw(), so units can change without a new film
@@ -375,7 +376,7 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
       text(String(s.year + 1), W / 2, 800 + (1 - rise) * 330, 560, { w: 800, align: 'center', color: T.paper, max: 960 });
       if (set) terrainShot(set, 1e4, { az: .55 + u * .12, pitch: .2, d: 13.5, up: -40, dim: .7, routes: .3, ty: set.terrain.top * .5 });
       scrim(980, 1240, .96); header(1, 0, false);
-      const list = s.next?.length ? s.next.slice(0, 7) : [{ when: '', name: 'See you out there' }], gap = Math.min(84, 520 / list.length);
+      const list = s.next?.length ? s.next.slice(0, 7) : [{ when: '', name: 'See you out there' }], gap = Math.min(84, 470 / list.length);
       list.forEach((r, i) => { const k = easeOut((t - FILM.teaser - .5 - i * .13) / .35); faded(k, () => {
         const y = 1120 + i * gap, x = L + (1 - k) * 70, size = Math.min(66, gap * .8);
         if (r.when) text(r.when.toUpperCase(), x, y, size, { color: T.fresh, max: 180 });
@@ -386,6 +387,18 @@ export async function createFilm(canvas, acts, s, onProgress = () => {}) {
       const half = c === FILM.intro ? .4 : .2, p = (t - c) / half;
       if (Math.abs(p) < 1) { wipeMat.uniforms.p.value = p; wipeMat.uniforms.seed.value = i * 3.7; paint3d(wipeScene); }
     }
+    if (s.mark !== false) mark(t);
+  }
+
+  /** One quiet line under everything else, above where Instagram puts its caption. The address joins it on the last shot. */
+  function mark(t) {
+    const last = tl.wipes.includes(FILM.teaser) ? FILM.teaser : FILM.finale, y = 1592, size = 27, o = { w: 600, font: TEXT, align: 'right' };
+    faded(.72, () => {
+      ctx.shadowColor = hexA(T.ink, .9); ctx.shadowBlur = 10;
+      const w = text(MARK.line, R, y, size, o), x = R - w - 40; ctx.fillStyle = T.paper;
+      ctx.beginPath(); for (const [i, [px, py]] of [[0, 21], [10, 3], [16, 12], [19, 8], [30, 21]].entries()) i ? ctx.lineTo(x + px, y - 21 + py) : ctx.moveTo(x + px, y - 21 + py); ctx.fill();
+      faded(.72 * easeOut((t - last - .5) / .4), () => text(MARK.address, L, y, size, { ...o, align: 'left' }));
+    });
   }
 
   return { draw, timeline: tl, flat, sets: sets.size, dispose };

@@ -11,6 +11,7 @@ import { metres } from '../src/geo.js';
 import { ridgeHeights } from '../src/ridge.js';
 import { nameFor } from '../src/places.js';
 import { THEMES } from '../src/themes.js';
+import { RELEASES, VERSION } from '../src/changelog.js';
 import { FLOORS, MOVES, onLoop, lightsAt, leaderAt } from '../src/arena.js';
 
 const FILM = TIMES[30];
@@ -126,13 +127,13 @@ test('every length and emphasis, with any year, fills the film exactly and keeps
   let seed = 11; const r = () => (seed = seed * 16807 % 2147483647) / 2147483647, keys = Object.keys(FOCUS);
   const mixes = LENGTHS.flatMap(n => Array.from({ length: 64 }, (_, m) => keys.filter((_, i) => m >> i & 1)).filter(f => f.length <= recipe(n).maxFocus).map(f => [n, f]));
   for (const [length, focus] of mixes) for (let run = 0; run < 4; run++) {
-    const rule = recipe(length, focus), spots = Array.from({ length: Math.floor(r() * 14) }, () => [r() * 340 - 170, r() * 130 - 60]), count = Math.max(1, TIMES[length].need) + Math.floor(r() * 250), acts = []; let at = [11.4, 47.3], left = 0;
+    const next = run % 2 === 0, rule = recipe(length, focus, next), spots = Array.from({ length: Math.floor(r() * 14) }, () => [r() * 340 - 170, r() * 130 - 60]), count = Math.max(1, TIMES[length].need) + Math.floor(r() * 250), acts = []; let at = [11.4, 47.3], left = 0;
     for (let d = 0; d < count; d++) {
       if (left-- <= 0) { at = spots.length && r() < .2 ? spots[Math.floor(r() * spots.length)] : [11.4, 47.3]; left = r() * 5; }
       acts.push({ id: String(d), date: new Date(2026, 0, 1 + d), dist: 1000, moving: 600, gain: 10, track: r() < .15 ? null : loop(at) });
     }
-    const ids = new Set(Array.from({ length: Math.floor(r() * (rule.maxRaces + 1)) }, () => String(Math.floor(r() * count)))), tl = buildTimeline(acts, ids, new Set(), { length, focus }), n = k => tl.beats.filter(b => b.kind === k).length;
-    cuts(tl.beats, TIMES[length]); assert.equal(n('race'), ids.size); assert.ok(n('arrive') <= rule.maxTrips); assert.equal(n('stat'), rule.stats.length); assert.equal(totalsAt(tl.acts, TIMES[length].finale).n, count);
+    const ids = new Set(Array.from({ length: Math.floor(r() * (rule.maxRaces + 1)) }, () => String(Math.floor(r() * count)))), tl = buildTimeline(acts, ids, new Set(), { length, focus, next }), n = k => tl.beats.filter(b => b.kind === k).length;
+    cuts(tl.beats, rule.time); assert.equal(n('race'), ids.size); assert.ok(n('arrive') <= rule.maxTrips); assert.equal(n('stat'), rule.stats.length); assert.equal(totalsAt(tl.acts, rule.time.finale).n, count); assert.equal(tl.wipes.includes(rule.time.teaser), next);
     assert.ok(tl.acts.every((x, i) => !i || x.t0 >= tl.acts[i - 1].t0 - 1e-9), 'date order');
   }
 });
@@ -158,6 +159,16 @@ test('climbing comparisons round down', () => {
 test('the contour wipe is only for somewhere new', () => {
   const a = sample(), tl = buildTimeline(a, raceIds(a), new Set(), { length: 30, focus: [] }), trips = tl.beats.filter(b => b.kind === 'arrive');
   assert.ok(trips.length); assert.ok(trips.every(b => tl.wipes.includes(b.t0))); assert.ok(tl.wipes.length <= trips.length + 2); assert.ok(tl.beats.some(b => !tl.wipes.includes(b.t0)));
+});
+test('leaving out next year keeps the length, and gives the time to the year', () => {
+  for (const n of LENGTHS) {
+    const a = recipe(n).time, b = recipe(n, [], false).time; assert.equal(b.length, n); assert.equal(b.teaser, n); assert.equal(b.intro, a.intro);
+    assert.ok(b.finale > a.finale); assert.equal(b.finale * 2 % 1, 0); assert.equal(b.length - b.finale, a.teaser - a.finale + .5);
+  }
+});
+test('the list of changes is in order, newest first', () => {
+  assert.equal(VERSION, RELEASES[0].version); const rank = v => v.split('.').reduce((s, n) => s * 1000 + +n, 0);
+  for (const [i, r] of RELEASES.entries()) { assert.match(r.version, /^\d+\.\d+$/); assert.ok(!isNaN(new Date(r.date))); assert.ok(r.title && r.items.length); if (i) { assert.ok(rank(r.version) < rank(RELEASES[i - 1].version)); assert.ok(r.date <= RELEASES[i - 1].date); } }
 });
 test('narrow stripes in the sea are filled, real land is not', () => {
   const n = 40, sea = new Uint8Array(n * n).fill(1), at = (x, y) => y * n + x;

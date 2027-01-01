@@ -11,6 +11,7 @@ import { THEMES } from './themes.js';
 import { LENGTHS, FOCUS, lengthName, recipe, factsOf, check } from './rules.js';
 import { AWAY, findPlaces } from './places.js';
 import { drawRidge, moveRidge } from './ridge.js';
+import { RELEASES, VERSION } from './changelog.js';
 import { enter, appear, say, glide, dissolve } from './motion.js';
 
 const $ = id => document.getElementById(id);
@@ -94,12 +95,12 @@ function ready(acts, files) {
   // In January the newest year has hardly begun, so offer the last full one.
   const pick = years.length > 1 && count[years[0]] < 15 && count[years[1]] > count[years[0]] ? years[1] : years[0];
   $('year').replaceChildren(...years.map(y => new Option(`${y} (${count[y]} activities)`, y, false, y === pick)));
-  $('year').disabled = years.length < 2; $('privacy').checked = true;
-  if (S.preset.name) { S.length = 30; S.focus = []; $('name').value = S.preset.name; setNext(S.preset.next); } else restore();
+  $('year').disabled = years.length < 2; $('privacy').checked = $('mark').checked = true; // on for every new film, whatever was chosen last time
+  if (S.preset.name) { S.length = 30; S.focus = []; $('name').value = S.preset.name; store.showNext = true; setNext(S.preset.next); } else restore();
 }
 
 async function useYear() {
-  S.year = +$('year').value; $('yearText').textContent = S.year; $('nextTitle').textContent = `What's next in ${S.year + 1}`;
+  S.year = +$('year').value; $('yearText').textContent = S.year; $('nextTitle').firstChild.textContent = `End on ${S.year + 1}`; foldNext();
   S.acts = S.all.filter(a => a.date.getFullYear() === S.year); let bad = 0;
   if (S.files) bad = await loadTracks(S.acts, S.files, p => busy('Reading your routes', p));
   const gps = S.acts.filter(a => a.track).length;
@@ -222,10 +223,8 @@ function planRow(r = { when: '', name: '' }) {
   name.onpaste = e => { const s = e.clipboardData.getData('text'); if (!/\n/.test(s.trim())) return; e.preventDefault(); setNext(`${nextText()}\n${s}`); live(); rows().at(-1).querySelector('input').focus({ preventScroll: true }); };
   return row;
 }
-/** Next year's races, counted beside the title so it says something while folded. */
-function countNext() { const n = rows().filter(r => r.querySelector('input').value.trim()).length; $('nextCount').textContent = n ? `${n} ${n === 1 ? 'race' : 'races'}` : 'None yet'; }
 /** Keeps one empty row at the end, until there are seven. */
-function spare() { if (rows().length < MAX_NEXT && (rows().at(-1)?.querySelector('input').value ?? 'x')) $('next').append(planRow()); countNext(); }
+function spare() { if (rows().length < MAX_NEXT && (rows().at(-1)?.querySelector('input').value ?? 'x')) $('next').append(planRow()); }
 function setNext(s) { $('next').replaceChildren(...parseNext(s ?? '').map(planRow)); spare(); }
 
 /** "Apr  City Marathon" -> {when:'Apr', name:'City Marathon'}. Lines without a month still work. */
@@ -258,10 +257,13 @@ if (!/^en-US|^en$/.test(navigator.language)) $('edit').elements.units.value = 'k
 const store = { get name() { return $('name').value; }, set name(v) { $('name').value = v; }, get next() { return nextText(); }, set next(v) { setNext(v); } };
 for (const k of ['units', 'theme']) Object.defineProperty(store, k, { get: () => $('edit').elements[k].value, set: v => { for (const r of $('edit').elements[k]) if (r.value === v) r.checked = true; } });
 Object.defineProperties(store, { length: { get: () => S.length, set: v => { S.length = +v || 30; } }, focus: { get: () => S.focus.join(' '), set: v => { S.focus = String(v).split(' ').filter(Boolean); } } });
-const KEEP = ['name', 'units', 'theme', 'next', 'length', 'focus'];
+for (const k of ['showNext', 'mark']) Object.defineProperty(store, k, { get: () => $(k).checked, set: v => { $(k).checked = v !== false; } });
+const KEEP = ['name', 'units', 'theme', 'next', 'length', 'focus', 'showNext'];
+/** The list of races only matters when the film ends on next year. */
+function foldNext() { $('next').hidden = !store.showNext; $('nextNote').textContent = store.showNext ? 'The film closes with what\'s coming up. Add your races, or leave it empty to keep them quiet.' : `The film closes on your ${S.year} totals.`; }
 function restore() {
   let o = {}; try { o = JSON.parse(localStorage.getItem('humblebrag') ?? '{}'); } catch { /* storage is optional */ }
-  for (const k of KEEP) store[k] = o[k] ?? (k === 'name' || k === 'next' ? '' : store[k]); paintPage();
+  for (const k of KEEP) store[k] = o[k] ?? (k === 'name' || k === 'next' ? '' : k === 'showNext' ? true : store[k]); paintPage();
 }
 function remember() { if (S.preset.name) return; try { localStorage.setItem('humblebrag', JSON.stringify(Object.fromEntries(KEEP.map(k => [k, store[k]])))); } catch { /* storage is optional */ } }
 
@@ -270,7 +272,7 @@ let job = 0, building = false, timer = 0;
 /** Words and units: the film reads these every frame, so changing them is instant. */
 function live() {
   remember(); if (!S.cfg) return;
-  S.cfg.name = store.name.trim(); S.cfg.units = store.units; S.cfg.next = parseNext(store.next);
+  S.cfg.name = store.name.trim(); S.cfg.units = store.units; S.cfg.mark = store.mark; S.cfg.next = parseNext(store.next);
   S.cfg.home = S.home.trim(); S.cfg.places = Object.fromEntries([...S.places].map(([k, p]) => [k, p.name.trim()]));
   for (const id in S.cfg.races) { const w = S.edits.get(id); if (w) S.cfg.races[id] = { name: w.name.trim(), result: w.result.trim(), place: w.place.trim() }; }
   if (!S.playing && !S.saving) show();
@@ -283,7 +285,7 @@ async function build({ at = null, play = null, race = null, quiet = false, keep 
   clearTimeout(timer); timer = 0; const id = ++job; building = true; clearError(); $('save').disabled = true; keep &&= !!S.film; if (!keep) { play ??= S.playing; stop(); }
   const say = p => { if (id !== job) throw new Error('CANCELLED'); if (keep) updating(Math.max(.08, p)); else if (!quiet) busy('Building your mountains', p); };
   const cut = inCut(), chosen = S.acts.filter(a => cut.has(a.id)), canvas = el('canvas', { id: 'film', role: 'img', ariaLabel: 'Film preview' }); let film = null;
-  const cfg = { name: '', year: S.year, units: 'mi', theme: store.theme, races: Object.fromEntries(chosen.map(a => [a.id, { ...words(a) }])), next: [], length: S.length, focus: [...S.focus],
+  const cfg = { name: '', year: S.year, units: 'mi', theme: store.theme, races: Object.fromEntries(chosen.map(a => [a.id, { ...words(a) }])), next: [], length: S.length, focus: [...S.focus], showNext: store.showNext, mark: store.mark,
     home: '', places: {}, hideHome: $('privacy').checked, skip: [...S.places].filter(([, p]) => p.skip).map(([k]) => k) };
   try {
     say(0); film = await createFilm(canvas, prepareTracks(S.acts, cut, $('privacy').checked), cfg, say); say(1);
@@ -311,6 +313,8 @@ $('edit').onsubmit = e => e.preventDefault();
 $('name').oninput = live;
 $('year').onchange = async () => { stop(); $('panel').inert = true; try { await useYear(); $('panel').inert = false; await build({ at: 0, play: !calm }); } catch (e) { busy(''); fail(e); } finally { $('panel').inert = false; } };
 $('privacy').onchange = () => rebuildSoon();
+$('showNext').onchange = () => { glide($('edit'), foldNext); remember(); rebuildSoon(); };
+$('mark').onchange = live;
 $('redraw').onclick = () => build({ keep: true });
 for (const r of $('edit').elements.units) r.onchange = () => { renderRaces(); if (S.film) renderPlaces(); live(); };
 for (const r of $('edit').elements.theme) r.onchange = () => { paintPage(); remember(); rebuildSoon(); };
@@ -325,7 +329,7 @@ $('edit').addEventListener('focusin', e => {
   }
   if (S.film && !building && t) { stop(); S.t = t; show(); }
 });
-// Phones start with the last two sections folded, to keep the page short.
+// Phones start with the places folded, to keep the page short.
 for (const d of document.querySelectorAll('.fold')) { d.open = !small.matches; d.addEventListener('toggle', () => { if (d.open) for (const e of [...d.children].slice(1)) appear(e); }); }
 function mini(on) { document.body.classList.toggle('mini', on); }
 /** Shrinks the film without moving what's under your finger. */
@@ -378,9 +382,17 @@ function saved(blob) {
 $('keepEditing').onclick = () => view('edit');
 
 $('askAi').onclick = async () => {
-  const msg = `I'm using a free web page called Humblebrag that turns a Strava, Garmin or Apple Health export into a video. I'm not technical, so please give me one simple step at a time.\n\nWhat I saw: ${$('errorText').textContent}\nTechnical detail: ${S.lastError}\nBrowser: ${navigator.userAgent}\n\nThe instructions for AI assistants are here: ${REPO}/blob/main/AGENTS.md`;
+  const msg = `I'm using a free web page called Humblebrag that turns a Strava, Garmin or Apple Health export into a video. I'm not technical, so please give me one simple step at a time.\n\nWhat I saw: ${$('errorText').textContent}\nTechnical detail: ${S.lastError}\nHumblebrag version: ${VERSION}\nBrowser: ${navigator.userAgent}\n\nThe instructions for AI assistants are here: ${REPO}/blob/main/AGENTS.md`;
   try { await navigator.clipboard.writeText(msg); $('askAi').textContent = 'Copied. Paste it into your AI chat.'; } catch { prompt('Copy this message:', msg); }
 };
+
+// ---- What's new ----
+$('version').textContent = `Version ${VERSION}.`;
+$('releases').replaceChildren(...RELEASES.map(r => el('section', {},
+  el('h3', { textContent: r.title }), el('p', { className: 'note', textContent: `Version ${r.version}, ${new Date(`${r.date}T12:00`).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}` }),
+  el('ul', {}, ...r.items.map(textContent => el('li', { textContent }))))));
+$('whatsNew').onclick = () => $('news').showModal();
+$('news').onclick = e => { if (e.target === $('news')) $('news').close(); }; // a click outside the box
 
 // ---- First visit: the sample film plays beside the instructions ----
 const SAMPLE_START = 15; // matches assets/sample-poster.jpg, so the still turns into the film
